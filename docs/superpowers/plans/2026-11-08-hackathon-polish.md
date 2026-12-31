@@ -1,5 +1,7 @@
 # Hackathon Polish Implementation Plan
 
+> **Note added 2026-12-31.** The four mutants this document calls "held-out" ended up as a validation set: their ids and descriptions never entered a prompt, but their catch count chose the strategy version, and the strategy-editing prompt gained "empty or unmatched cases" after the first run missed one of them. See the README ("The roster") and `strategy/roster.json` (`notes`). The sealed workload shapes are a separate thing and keep the name held-out. The text below is kept as written.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Give Compat Archaeologist a sealed held-out workload slice with a planted-gap mutation test, a versioned probe-strategy loop with an adopt/rollback roster, and a local evidence UI with a live Challenge rerun.

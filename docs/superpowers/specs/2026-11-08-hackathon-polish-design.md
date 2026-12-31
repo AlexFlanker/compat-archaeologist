@@ -1,5 +1,7 @@
 # Design: three hard capabilities for the next hackathon
 
+> **Note added 2026-12-31.** The four mutants this document calls "held-out" ended up as a validation set: their ids and descriptions never entered a prompt, but their catch count chose the strategy version, and the strategy-editing prompt gained "empty or unmatched cases" after the first run missed one of them. See the README ("The roster") and `strategy/roster.json` (`notes`). The sealed workload shapes are a separate thing and keep the name held-out. The text below is kept as written.
+
 Date: 2026-11-08. Author: Tianjie Sun with Claude. Status: builder check done; awaiting team approval.
 
 Language note: the codebase and its docs are English, so this document is too. The decision conversation happened in Chinese.

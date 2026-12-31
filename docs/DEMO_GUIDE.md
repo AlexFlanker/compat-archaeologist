@@ -1,6 +1,6 @@
 # Demo guide: how it works, the 3-minute loop, and the official callbacks
 
-Numbers refreshed 2026-11-09 from the committed files under `out/`, `strategy/` and `logs/`.
+Numbers refreshed 2026-11-09 from the committed files under `out/`, `strategy/` and `logs/`. Cost figures re-rendered 2026-12-31 (`scripts/rerender_offline.py`, no database or model call) after F3 became an engine-level finding that ShopLog doesn't trigger.
 
 > **Before you migrate a database, get the archaeology done.**
 
@@ -21,7 +21,7 @@ Two apps were built at the hackathon on 2026-11-07 for the demo:
 
 - **Data and catalog** (observed): field types, indexes and validators, plus 29 invariants mined from 58,000 documents.
 - **Query log** (observed): 1,554 profiler operations in 29 shapes, each tagged online, reporting or event-driven.
-- **Code**: Meta Muse reads every file and cites file:line. A program checks each citation; 0 were wrong today. Code-only items are INFERRED.
+- **Code**: Meta Muse reads every file and cites file:line. A program checks each citation; 0 were wrong in the committed run. Code-only items are INFERRED.
 - **Atlas**: an M10 cluster runs the workload, including Atlas Search. Its search index is read through the MongoDB MCP Server, which makes F11 OBSERVED. Performance Advisor wasn't collected, because there's no API service account.
 
 **Pipeline**
@@ -51,7 +51,7 @@ Two apps were built at the hackathon on 2026-11-07 for the demo:
 - **5 of 8** business answers changed after a clean cutover and one morning of traffic.
 - **7 ms → 4.1 s**: revenue report p95 (7.02 ms against 4,077 ms), about 598× slower at p50.
 - **2/2** injected cutover faults caught.
-- **ShopLog → FerretDB**: −$113,043 over 12 months; SubQ gives 0.0002 that it pays off; reversibility 15/100.
+- **ShopLog → FerretDB**: −$98,823 over 12 months; SubQ gave 0.0002 that it pays off (asked when F3 still counted and the net was −$113,043; not re-asked); reversibility 15/100.
 - **48/48** edge-case documents designed by SubQ Preview behaved the same on FerretDB. The gaps are behavior, not data.
 - **Control → FerretDB**: +$8,604; SubQ 0.94; "the migration is fine".
 
@@ -59,7 +59,7 @@ Two apps were built at the hackathon on 2026-11-07 for the demo:
 |---|---|---|---|
 | F1 | $lookup sub-pipeline + $facet | Same results, ~598× slower | Documented |
 | F2 | $setWindowFields | Same | $shift not supported |
-| F3 | arrayFilters | **Silent**: two identifiers in one `$set` apply the first and drop the second's field (`modified_count` still 1) | Documented |
+| F3 | arrayFilters | Engine-level only: two identifiers in one `$set` apply the first and drop the second's field (`modified_count` still 1). ShopLog never sends that update and its 56 refund writes replay equal, so it isn't charged | Documented |
 | F4 | Transactions | **Silent**: abort doesn't roll back, and commit errors after the write | Documented, with limits |
 | F5 | Change streams | Not supported | Off by default |
 | F6 | Case-insensitive email index | Refused; 17/40 logins miss | 8.0 only |
@@ -76,13 +76,14 @@ The opening story is about a decision that looked right on paper. The run shows 
 | # | What the agent found | Running net | Decision |
 |---|---|---|---|
 | 0 | On paper: wire-compatible, cheaper infrastructure, standard migration | +$20,124 | Migrate |
-| 1 | arrayFilters / positional updates | +$5,904 | Migrate |
-| 2 | Transactions don't roll back | −$20,796 | **Stay ← flips here** |
-| 3–6 | Collation, validator, change streams, slow reports | −$71,285 | Stay |
-| 7 | No Atlas Search | −$101,523 | Stay |
-| 8 | Running it yourself | −$113,043 | Stay |
+| 1 | Transactions don't roll back | −$6,576 | **Stay ← flips here** |
+| 2–5 | Collation, validator, change streams, slow reports | −$57,065 | Stay |
+| 6 | No Atlas Search | −$87,303 | Stay |
+| 7 | Running it yourself | −$98,823 | Stay |
 
-SubQ Snap answers the same question twice: **>0.999** with only the paper facts, **<0.001** with the evidence. The control app doesn't flip: +$20,124 on paper, +$8,604 with evidence.
+The arrayFilters difference isn't a step: ShopLog never sends the update that triggers it, so the cost model lists it as an engine-level finding and charges nothing for it.
+
+SubQ Snap answers the same question twice: **>0.999** with only the paper facts, **<0.001** with the evidence (both from run `20261109T124841Z`; the second was asked when F3 still counted and wasn't re-asked). The control app doesn't flip: +$20,124 on paper, +$8,604 with evidence.
 
 ## The 3-minute loop
 
@@ -94,10 +95,10 @@ Open the evidence site first. The full ShopLog run with self-check and the mutat
 |---|---|---|---|
 | 0:00 | "The pipeline, ShopLog and the memo were built at the hackathon on 2026-11-07; the evidence site, the planted-gap test and the strategy roster came after." Then the story in one breath. Start the evidence site (`python -m archaeologist.evidence_site.serve --profile shoplog --port 8791`). For the first 15 seconds, stay on the query log page: "This is how the app really ran. A slice of it was sealed: the model saw the code; it never saw how these operations ran in production." Then one Challenge on an F4 finding: the probe re-runs on both engines live. | Evidence site: query log, then an F4 finding page and its Challenge button | Hard rule: built at the hackathon (later work labeled) · Impact |
 | 0:20 | "The agent writes the spec nobody wrote: 11 features, each observed or inferred, with a confidence. It even finds dead code." | Ledger table, then "hidden rules recovered blind: 10/10" | Software Archaeology · Meta |
-| 0:45 | (Results table and roster in the README: 10 of 10 planted gaps caught, one strategy adopted, six rolled back, and why.) "Muse writes 30 tests. MongoDB is the referee and overruled Muse's first try on 11 probes. Then both engines run them." | Memo: Top risks | Behavioral equivalence · Trust but verify · Meta |
+| 0:45 | (Results table and roster in the README: 10 of 10 planted gaps caught, 4 of them a validation set that chose the strategy, so not a blind test; one strategy adopted, six rolled back, and why.) "Muse writes 30 tests. MongoDB is the referee and overruled Muse's first try on 11 probes. Then both engines run them." | Memo: Top risks | Behavioral equivalence · Trust but verify · Meta |
 | 1:20 | "The revenue report goes from 7 ms to 4 s. The MCP explain plan shows a sequential scan inside a nested loop. Projected, it hits a 30 s timeout near 100 MB, versus near 164 GB on MongoDB. That projection is inferred." | Memo: latency, "At production size" | Technical demo · MongoDB MCP |
 | 1:50 | "Even a clean copy loses the case-insensitive unique index and the validator. In the drill we inject a CDC gap and a dropped index, and both are caught. After one morning, 5 of 8 business numbers changed, and checkout said 'failed' while saving the order." | Memo: Cutover fidelity, Business questions | Impact · Creativity · Difficulty |
-| 2:20 | "Here is the decision the team made on paper: +$20k, migrate. SubQ agreed, at over 0.999. Watch it reverse: the first finding, arrayFilters, still says migrate; the second, transactions, flips it, and by the end it's −$113,043 and SubQ is under 0.001. Stay. Reversibility 15. DocumentDB isn't verified, so test it first." Then run `./run_demo.sh --profile lite`. "Migration is fine, +$8,604, SubQ 0.94. Same pipeline, same thresholds." | Decision table, then the Lite run | Fairness · TCO |
+| 2:20 | "Here is the decision the team made on paper: +$20k, migrate. SubQ agreed, at over 0.999. Watch it reverse: the first finding, transactions, flips it, and by the end it's −$98,823; SubQ, asked in that run, is under 0.001. Stay. Reversibility 15. DocumentDB isn't verified, so test it first." Then run `./run_demo.sh --profile lite`. "Migration is fine, +$8,604, SubQ 0.94. Same pipeline, same thresholds." | Decision table, then the Lite run | Fairness · TCO |
 | 2:45 | "It also runs inside ASI:One. Before you migrate a database, get the archaeology done." | ASI:One card screenshot | Fetch.ai · close |
 
 **1-minute video:**
@@ -124,7 +125,7 @@ Open the evidence site first. The full ShopLog run with self-check and the mutat
 | Judging: Impact 20% | Done | CTO one-pager, TCO, changed business numbers |
 | Judging: Technical Demo 35% | Done | Live control run (18 s), flip from the committed run, ASI:One card |
 | Judging: Creativity 15% | Done | Database as referee for an LLM, fault-injection drill, plan-shape projection, blind scoreboard |
-| Judging: Implementation Difficulty 30% | Done | Probe language, differential runner, replay, CDC copier and verifier, 161 tests |
+| Judging: Implementation Difficulty 30% | Done | Probe language, differential runner, replay, CDC copier and verifier, 187 tests |
 | Best Use of Meta Model API | Done | muse-spark-1.3 for code evidence, reconciliation, 30 probes with repair, rewrite estimates; 141 calls in `logs/meta_calls.jsonl` |
 | Fetch.ai: Agentverse registration | Done | Active · ASI Available · Mailbox |
 | Fetch.ai: Chat Protocol | Done | Manifest published |
@@ -143,6 +144,8 @@ Open the evidence site first. The full ShopLog run with self-check and the mutat
 - **FerretDB documents** that commit and abort aren't implemented. The risk is that the driver ignores the abort error at runtime.
 - **The drill faults were injected on purpose.**
 - **10/10 has a footnote:** one pattern was fixed after the first run.
+- **The 10 of 10 planted gaps has a footnote too:** 4 of them are a validation set. Their catch count chose strategy v005, and the strategy prompt gained "empty or unmatched cases" after the first run missed one of them, so they aren't a blind test.
+- **F3 (arrayFilters) is real on FerretDB but not ShopLog's problem:** the app never sends the two-identifier update, so it isn't charged.
 - **TB-scale numbers are projections** (INFERRED).
 - **International Racking isn't wired into the pipeline yet.**
 - **We didn't build** the payment protocol, and **didn't collect** Atlas Performance Advisor output (no API service account).
