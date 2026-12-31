@@ -1,6 +1,6 @@
 # Design: three hard capabilities for the next hackathon
 
-> **Note added 2026-12-31.** The four mutants this document calls "held-out" ended up as a validation set: their ids and descriptions never entered a prompt, but their catch count chose the strategy version, and the strategy-editing prompt gained "empty or unmatched cases" after the first run missed one of them. See the README ("The roster") and `strategy/roster.json` (`notes`). The sealed workload shapes are a separate thing and keep the name held-out. The text below is kept as written.
+> **Note added 2026-12-31.** The four mutants this document calls "held-out" ended up as a validation set: their ids and descriptions never entered a prompt, but their catch count chose the strategy version, and the strategy-editing prompt gained "empty or unmatched cases" after the first run missed one of them. See the README ("The roster") and `strategy/roster.json` (`notes`). The sealed workload shapes are a separate thing and keep the name held-out. The text below is kept as written, except that two remarks about other teams were removed on 2026-12-31.
 
 Date: 2026-11-08. Author: Tianjie Sun with Claude. Status: builder check done; awaiting team approval.
 
@@ -8,7 +8,7 @@ Language note: the codebase and its docs are English, so this document is too. T
 
 ## 1. Intent and why
 
-Compat Archaeologist did not place at the AIE Code Summit 2026 Hackathon. The gap analysis ([docs/HACKATHON_WINNERS_GAP_ANALYSIS.md](../../HACKATHON_WINNERS_GAP_ANALYSIS.md)) found that the verification engineering was competitive but three hard capabilities were missing, and every winner had them:
+Compat Archaeologist did not place at the AIE Code Summit 2026 Hackathon. The gap analysis ([docs/HACKATHON_WINNERS_GAP_ANALYSIS.md](../../HACKATHON_WINNERS_GAP_ANALYSIS.md)) found that the verification engineering was sound but three hard capabilities were missing:
 
 1. A way to prove the verifier itself works: a sealed held-out set and planted defects it must catch, with run-to-run noise reported.
 2. A loop in which the system gets measurably better across runs, with adopt/rollback decisions logged in the repo.
@@ -86,7 +86,7 @@ Anti-goals (what would make this a failure even if it works)
   5. Adoption rule, in code and only here: adopt iff `heldout_catch > active.heldout_catch`, or (`heldout_catch == active.heldout_catch` and `train_catch > active.train_catch`), and `false_flips_max <= active.false_flips_max`, and `invalid_probes <= active.invalid_probes + 1`. Otherwise `rolled_back`: the candidate file stays in `strategy/` for the record, `probes/<profile>.json` is untouched, roster gets the entry with `reason`.
   6. On adopt: candidate probes replace `probes/<profile>.json`, roster `active` updates, and `iterate` immediately runs `diff.run` against FerretDB once (about two minutes), which rewrites `out/<profile>/runs.json` and appends to `history.jsonl` with the new strategy version. It does not rebuild the memo, TCO or cards; after the loop finishes, `./run_demo.sh` is run once so every committed surface reflects the same probe set. The roster entry records the FerretDB run id.
 - The baseline entry: the first run of `improve.py` records `v000` as `reference` with its measured numbers, so the roster always has a comparison point.
-- Repeat `iterate` up to 3 times for the demo artifact. If nothing is adopted, the README says so, as Airguard did.
+- Repeat `iterate` up to 3 times for the demo artifact. If nothing is adopted, the README says so.
 
 ### 4.3 Process-exposing evidence UI
 
