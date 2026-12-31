@@ -278,7 +278,9 @@ def _run(arguments: argparse.Namespace, started: float) -> int:
             console.print(f"  [yellow]skipped[/]: older target not reachable ({type(exc).__name__})")
 
     _step("5. Cost and decision")
-    result = tco.run(profile, runs, ledger, docdb, ferretdb_documented)
+    # The probe definitions and the recorded workload let the cost model tell a gap this app hits from one only a probe hits.
+    workload = extract_querylog.load_log(extract_querylog.query_log_path(profile))
+    result = tco.run(profile, runs, ledger, docdb, ferretdb_documented, probe_specs=active, workload=workload)
     console.print(_reversal_table(result.get("reversal")))
     console.print(_decision_table(result))
 

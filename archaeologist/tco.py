@@ -11,7 +11,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 import yaml
 
-from archaeologist import meta_client, subq_client
+from archaeologist import exposure, meta_client, subq_client
 from archaeologist.config import OUT_DIR, ROOT
 
 SCENARIOS = {"best": "low", "base": "base", "worst": "high"}
@@ -55,9 +55,19 @@ def _feature_name(ledger: dict, feature: str) -> str:
     return feature
 
 
-def observed_gaps(runs: dict, ledger: dict, assumptions: dict) -> list[dict]:
-    """Gaps measured on the target: behavior that differs, and paths that got much slower."""
+def observed_gaps(
+    runs: dict, ledger: dict, assumptions: dict, probe_specs: list[dict] | None = None, workload: list[dict] | None = None
+) -> list[dict]:
+    """Gaps measured on the target: behavior that differs, and paths that got much slower.
+
+    With the probe definitions and the recorded workload, a difference is checked against what the app sends
+    (archaeologist/exposure.py). When every failing probe diverged on a command the app never sends, and the
+    app's own operations for that feature replayed equal, the gap is an engine-level finding: listed, but not
+    blocking, so it carries no rewrite or incident cost.
+    """
     rule = assumptions["decision"]
+    specs = {probe["probe_id"]: probe for probe in probe_specs or []}
+    app = exposure.app_signatures(workload) if workload is not None else None
     gaps = []
     for feature, info in runs["features"].items():
         if info["verdict"] not in rule["blocking_verdicts"]:
@@ -66,23 +76,27 @@ def observed_gaps(runs: dict, ledger: dict, assumptions: dict) -> list[dict]:
         failing = [probe for probe in probes if probe["verdict"] in rule["blocking_verdicts"]]
         silent = any(probe.get("detail", {}).get("silent") for probe in failing) or info["replay"]["different"] > 0
         confidence = _feature_confidence(ledger, feature)
-        gaps.append(
-            {
-                "key": f"behavior:{feature}",
-                "feature": feature,
-                "name": _feature_name(ledger, feature),
-                "kind": "silent" if silent else "loud",
-                "verdict": info["verdict"],
-                "confidence": confidence,
-                "blocking": confidence is None or confidence >= rule["minimum_confidence_to_block"],
-                "evidence": [
-                    {"probe_id": probe["probe_id"], "verdict": probe["verdict"], "title": probe.get("title"), "detail": probe.get("detail")}
-                    for probe in failing
-                ],
-                "replay": info["replay"],
-                "schema_rejections": info["schema_rejections"],
-            }
-        )
+        checked = exposure.feature_exposure(failing, specs, info["replay"], app) if app is not None and specs else None
+        engine_only = bool(checked and checked["engine_only"])
+        gap = {
+            "key": f"behavior:{feature}",
+            "feature": feature,
+            "name": _feature_name(ledger, feature),
+            "kind": "silent" if silent else "loud",
+            "verdict": info["verdict"],
+            "confidence": confidence,
+            "blocking": not engine_only and (confidence is None or confidence >= rule["minimum_confidence_to_block"]),
+            "evidence": [
+                {"probe_id": probe["probe_id"], "verdict": probe["verdict"], "title": probe.get("title"), "detail": probe.get("detail")}
+                for probe in failing
+            ],
+            "replay": info["replay"],
+            "schema_rejections": info["schema_rejections"],
+        }
+        if checked is not None:
+            gap["engine_only"] = engine_only
+            gap["app_exposure"] = checked
+        gaps.append(gap)
 
     regression = rule["performance_regression"]
     for shape in runs["replay"]["reads"]["shapes"]:
@@ -342,21 +356,30 @@ def _ask_subq(profile: str, targets: dict) -> dict:
     }
 
 
-def run(profile: str, runs: dict, ledger: dict, docdb: dict, ferretdb_documented: dict | None = None) -> dict:
+def run(
+    profile: str,
+    runs: dict,
+    ledger: dict,
+    docdb: dict,
+    ferretdb_documented: dict | None = None,
+    probe_specs: list[dict] | None = None,
+    workload: list[dict] | None = None,
+) -> dict:
+    """probe_specs and workload turn on the check against what the app sends (see observed_gaps)."""
     assumptions = load_assumptions()
     clusters = assumptions["deployment"]["clusters"]
     basis = assumptions["pricing"]["atlas_m40"]["basis"]
     alternative = assumptions["pricing"]["atlas_m40"]["alternative_basis"]
 
     target_specs = {
-        FERRETDB: ("OBSERVED", observed_gaps(runs, ledger, assumptions) + documented_gaps(ferretdb_documented or {}, ledger, assumptions)),
+        FERRETDB: ("OBSERVED", observed_gaps(runs, ledger, assumptions, probe_specs, workload) + documented_gaps(ferretdb_documented or {}, ledger, assumptions)),
         DOCUMENTDB: ("INFERRED", documented_gaps(docdb, ledger, assumptions)),
     }
     targets: dict[str, dict] = {}
     for name, (evidence, gaps) in target_specs.items():
         estimates = estimate_rewrites(profile, name, [gap for gap in gaps if gap["blocking"]], ledger)
-        for gap in gaps:
-            gap["estimate"] = estimates.get(gap["key"])
+        for gap in gaps:  # Only a blocking gap is charged a rewrite, so only it carries an estimate.
+            gap["estimate"] = estimates.get(gap["key"]) if gap["blocking"] else None
         economics = _economics(assumptions, name, gaps, estimates, clusters, basis)
         decision = _decision(evidence, gaps, economics)
         sensitivity = {
