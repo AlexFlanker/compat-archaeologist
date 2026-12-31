@@ -123,6 +123,7 @@ Tests: `.venv/bin/python -m pytest tests`.
 - **Address:** `agent1q2nccakc9zqesdcyyhk2r8xe4usukgvkpvn58r97gq6neyta0c6rjc6jus3`
 - Implements the Agent Chat Protocol and runs over an Agentverse mailbox. Asking it to assess a migration runs the real pipeline and answers with ASI:One Interactive Cards: the decision, what breaks, the ledger, and latency with query plans.
 - Run: `.venv/bin/python -m fetch_agent.setup_seed` once, then `.venv/bin/python -m fetch_agent.agent`. Open the Inspector link it prints and connect a mailbox.
+- Free questions are answered from the evidence with every citation checked. By default Muse reads a compressed evidence pack; with `ANSWER_BACKEND=subq` the raw `out/<profile>/` files (about 200K tokens) go to SubQ's long-context model and each verbatim quote is verified against its file. Measurements: [docs/SUBQ_MODEL_EVAL.md](docs/SUBQ_MODEL_EVAL.md); comparison: `.venv/bin/python -m scripts.eval_subq_answers`.
 
 ## Built today (2026-11-07)
 

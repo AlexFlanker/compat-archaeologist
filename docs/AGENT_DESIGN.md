@@ -33,3 +33,28 @@ Muse answers only from the pack and returns `{answer, citations[], answerable}`.
 
 - Unit tests: router fallback, a detail card for every blocking gap under 64 KB, citation validation drops invented ids, the pack stays under its size bound.
 - `scripts/eval_agent.py` sends about 25 phrasings (English and Chinese, follow-ups, out-of-scope questions) to live Muse and writes routing accuracy and citation validity to `out/agent_eval.json`.
+
+## 5. Long-context answers (`ANSWER_BACKEND=subq`)
+
+Added 2026-11-08 after measuring SubQ's chat model (docs/SUBQ_MODEL_EVAL.md). The evidence pack is a lossy
+compression: facts are clipped to 320 characters, only six replay shapes and 120 assumptions survive, probe
+commands and the memo's prose are gone. `subq-preview` reads 3M tokens, so the compression can be skipped.
+
+- `archaeologist/corpus.py` puts every file of `out/<profile>/`, `probes/<profile>.json` and `assumptions.yaml`
+  into the prompt as `<file path="...">` blocks, uncompressed (about 840 KB, 200K tokens for ShopLog).
+  `docs/RULES.md` is excluded: the answer key stays unread here as it does in the extractors.
+- `archaeologist/subq_longctx.py` calls `/v1/chat/completions` with `reasoning_effort: low` (never `none`: it
+  drops answers), temperature 0, a JSON schema and `store: false`. Calls land in `logs/subq_calls.jsonl`.
+- A citation is `{file, quote}`. `corpus.check_quotes` splits the quote on ellipses and requires every span to
+  appear, whitespace aside, in the file it names. The same rule as the pack applies: unverifiable quotes are
+  dropped, and an answer with no verified quote is replaced by the "not covered" text.
+- `fetch_agent/answer.py` picks the backend from `ANSWER_BACKEND` (default `muse`, so nothing changes unless
+  set). When SubQ is unavailable (no key, 403, 429, bad JSON) the Muse path answers and the result carries
+  `fallback_from: subq`. Quote citations render in the answer card as `[quote:<file>] <quote>`; they do not
+  produce gap buttons, which only fact ids can.
+- `scripts/eval_subq_answers.py` runs the eval questions plus four that only the raw files can answer through
+  both backends and writes `out/subq_answer_eval.json`.
+
+Limits that shaped this: the key's per-minute token budget is between 3.5M and 3.9M, so a 200K-token prompt
+allows about 15 questions a minute, and one request never exceeds `corpus.MAX_CHARS`. Prompt caching makes
+repeated questions over the same corpus cheaper but not faster than about 3 seconds.

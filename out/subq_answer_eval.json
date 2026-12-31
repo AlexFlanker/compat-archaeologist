@@ -1,0 +1,831 @@
+{
+  "at": "2026-11-09T07:09:27+00:00",
+  "corpus_chars": 843568,
+  "corpus_files": [
+    "out/shoplog/business_questions.json",
+    "out/shoplog/cutover_clean.json",
+    "out/shoplog/cutover_clean_self.json",
+    "out/shoplog/cutover_drill.json",
+    "out/shoplog/cutover_drill_self.json",
+    "out/shoplog/edge_cases.json",
+    "out/shoplog/edge_cases_self.json",
+    "out/shoplog/explain.json",
+    "out/shoplog/ledger.json",
+    "out/shoplog/memo.md",
+    "out/shoplog/rewrite_estimates.json",
+    "out/shoplog/runs.json",
+    "out/shoplog/runs_ferretdb-2.2.0.json",
+    "out/shoplog/scoreboard.json",
+    "out/shoplog/self_check.json",
+    "out/shoplog/tco.json",
+    "out/shoplog/upgrade.json",
+    "probes/shoplog.json",
+    "assumptions.yaml"
+  ],
+  "subq": {
+    "model": "subq-preview",
+    "summary": {
+      "ok": "15/15",
+      "citations_valid": "55/56",
+      "median_seconds": 1.94,
+      "raw_only_answered": "4/4"
+    },
+    "answers": [
+      {
+        "question": "Why does FerretDB lose the transaction rollback?",
+        "expected_covered": true,
+        "answerable": true,
+        "via": "subq",
+        "citations": [
+          {
+            "id": "quote:out/shoplog/runs.json",
+            "text": "\"at_step\": \"check-inv-rolled-back\", \"difference\": { \"path\": \"$.docs[0].stock\", \"source\": 10, \"target\": 8 }"
+          },
+          {
+            "id": "quote:out/shoplog/runs.json",
+            "text": "no such command: 'commitTransaction'"
+          },
+          {
+            "id": "quote:out/shoplog/memo.md",
+            "text": "pymongo follows the driver specification and ignores errors from abort, so nothing tells the application its rollback did nothing."
+          }
+        ],
+        "dropped": [],
+        "text": "FerretDB doesn't implement transactions: commitTransaction is refused, and abort doesn't undo anything, so the writes made inside the \"transaction\" are already applied. In the abort probe, MongoDB restored stock to 10 while FerretDB left it at 8: {\"file\": \"out/shoplog/runs.json\", \"quote\": \"\\\"at_step\\\": \\\"check-inv-rolled-back\\\", \\\"difference\\\": { \\\"path\\\": \\\"$.docs[0].stock\\\", \\\"source\\\": 10, \\\"target\\\": 8 }\"}. Commit fails outright: {\"file\": \"out/shoplog/runs.json\", \"quote\": \"no such command: 'commitTransaction'\"}. The memo adds that the driver hides this: {\"file\": \"out/shoplog/memo.md\", \"quote\": \"pymongo follows the driver specification and ignores errors from abort, so nothing tells the application its rollback did nothing.\"}",
+        "ok": true,
+        "seconds": 4.91
+      },
+      {
+        "question": "What engineer hourly rate does the cost model assume?",
+        "expected_covered": true,
+        "answerable": true,
+        "via": "subq",
+        "citations": [
+          {
+            "id": "quote:assumptions.yaml",
+            "text": "people:\n  engineer_cost_per_hour: 120"
+          },
+          {
+            "id": "quote:out/shoplog/tco.json",
+            "text": "\"engineer_cost_per_hour\": 120"
+          }
+        ],
+        "dropped": [],
+        "text": "The cost model assumes $120 per engineer hour.",
+        "ok": true,
+        "seconds": 1.53
+      },
+      {
+        "question": "At which step does the decision flip, and by how much?",
+        "expected_covered": true,
+        "answerable": true,
+        "via": "subq",
+        "citations": [
+          {
+            "id": "quote:out/shoplog/tco.json",
+            "text": "\"step\": \"On paper\",\n        \"evidence\": \"Wire-compatible engine; infrastructure list prices; a standard migration effort\",\n        \"change\": null,\n        \"net\""
+          },
+          {
+            "id": "quote:out/shoplog/tco.json",
+            "text": "\"flipped_at\": 1,"
+          },
+          {
+            "id": "quote:out/shoplog/tco.json",
+            "text": "\"final_net\": -98822.55,"
+          }
+        ],
+        "dropped": [
+          {
+            "file": "out/shoplog/tco.json",
+            "quote": "\"step\": \"Transactions don't roll back (checkout)\",\n        \"evidence\": \"silent · rewrite 160 h (Muse, inferred)\",\n        \"change\": -26700.0,\n        \"net\": -6576.1,\n        \"decision\": \"Stay\""
+          }
+        ],
+        "text": "The decision flips at step 1, the first piece of real evidence: multi-document transactions don't roll back on FerretDB (checkout). On paper the net was +$20,124 (Migrate); that step costs $26,700, taking the running net to -$6,576, so the decision becomes Stay. Every later step only deepens it, ending at -$98,823.",
+        "ok": true,
+        "seconds": 2.29
+      },
+      {
+        "question": "Would migrating pay off if we had 25 clusters?",
+        "expected_covered": true,
+        "answerable": true,
+        "via": "subq",
+        "citations": [
+          {
+            "id": "quote:out/shoplog/tco.json",
+            "text": "\"25\": {\n            \"net_base\": -121358.4,\n            \"infra_savings\": 45171.6,\n            \"decision\": \"STAY\""
+          },
+          {
+            "id": "quote:out/shoplog/tco.json",
+            "text": "\"25\": {\n            \"net_base\": -78488.5,\n            \"infra_savings\": -44228.5,\n            \"decision\": \"VERIFY_FIRST\""
+          },
+          {
+            "id": "quote:out/shoplog/memo.md",
+            "text": "One-time rewrite costs don't grow with fleet size, but savings do."
+          }
+        ],
+        "dropped": [],
+        "text": "No. At 25 clusters the 12-month net is still negative for both targets, so migrating doesn't pay off. FerretDB: net -$121,358 (base case), decision STAY. AWS DocumentDB: net -$78,488, decision VERIFY_FIRST (documentation-only evidence, nothing measured). One-time rewrite costs don't grow with fleet size, but the savings here don't cover them.",
+        "ok": true,
+        "seconds": 2.0
+      },
+      {
+        "question": "How many hidden business rules were recovered?",
+        "expected_covered": true,
+        "answerable": true,
+        "via": "subq",
+        "citations": [
+          {
+            "id": "quote:out/shoplog/scoreboard.json",
+            "text": "\"found\": 10,\n  \"partly\": 0,\n  \"labels_correct\": 10,\n  \"total\": 10,"
+          },
+          {
+            "id": "quote:out/shoplog/memo.md",
+            "text": "**Hidden rules recovered blind**: 10 of 10 found, 10 of 10 labeled correctly (OBSERVED or INFERRED)."
+          }
+        ],
+        "dropped": [],
+        "text": "10 of 10 hidden business rules were recovered, and all 10 were labeled correctly (OBSERVED or INFERRED).",
+        "ok": true,
+        "seconds": 1.63
+      },
+      {
+        "question": "Which cutover checks failed in the clean run?",
+        "expected_covered": true,
+        "answerable": true,
+        "via": "subq",
+        "citations": [
+          {
+            "id": "quote:out/shoplog/cutover_clean.json",
+            "text": "\"check\": \"customers.email_ci_unique index (unique, collation)\""
+          },
+          {
+            "id": "quote:out/shoplog/cutover_clean.json",
+            "text": "\"check\": \"orders $jsonSchema validator\""
+          },
+          {
+            "id": "quote:out/shoplog/cutover_clean.json",
+            "text": "\"check\": \"Business rule: emails that collide when case is ignored\""
+          },
+          {
+            "id": "quote:out/shoplog/cutover_clean.json",
+            "text": "\"check\": \"Business rule: orders that break the order schema\""
+          },
+          {
+            "id": "quote:out/shoplog/cutover_clean.json",
+            "text": "\"check\": \"Day-one write refused: Sign-up with an existing email in different case\""
+          },
+          {
+            "id": "quote:out/shoplog/cutover_clean.json",
+            "text": "\"check\": \"Day-one write refused: Order with an unknown status and a negative total\""
+          }
+        ],
+        "dropped": [],
+        "text": "Six checks failed in the clean cutover run: customers.email_ci_unique index (unique, collation); orders $jsonSchema validator; Business rule: emails that collide when case is ignored; Business rule: orders that break the order schema; Day-one write refused: Sign-up with an existing email in different case; Day-one write refused: Order with an unknown status and a negative total.",
+        "ok": true,
+        "seconds": 1.94
+      },
+      {
+        "question": "What does SubQ say about migrating to FerretDB?",
+        "expected_covered": true,
+        "answerable": true,
+        "via": "subq",
+        "citations": [
+          {
+            "id": "quote:out/shoplog/tco.json",
+            "text": "\"subq\": {\n    \"available\": true,\n    \"model\": \"subq-snap-1.1\",\n    \"probabilities\": {\n      \"FerretDB\": 9.573782153893262e-05,"
+          },
+          {
+            "id": "quote:out/shoplog/tco.json",
+            "text": "\"subq\": {\n      \"on_paper\": 0.9992198944091797,\n      \"with_evidence\": 9.573782153893262e-05,\n      \"model\": \"subq-snap-1.1\""
+          },
+          {
+            "id": "quote:out/shoplog/memo.md",
+            "text": "SubQ Snap, asked the same question: P(net-positive) **>0.999** with only the paper facts, **<0.001** with the evidence."
+          }
+        ],
+        "dropped": [],
+        "text": "SubQ Snap (subq-snap-1.1) is a separate second opinion on the same facts, and it comes out strongly against migrating to FerretDB. With only the paper facts it put the chance of a net-positive move at about 0.999; once the measured evidence was in, that fell to roughly 0.0001, i.e. P(net-positive) <0.001. So it agrees with the memo's recommendation to stay on MongoDB for now.",
+        "ok": true,
+        "seconds": 2.24
+      },
+      {
+        "question": "如果迁到 FerretDB，邮箱登录会有什么问题？",
+        "expected_covered": true,
+        "answerable": true,
+        "via": "subq",
+        "citations": [
+          {
+            "id": "quote:out/shoplog/runs.json",
+            "text": "\"probe_id\": \"F6.ci-lookup\",\n      \"feature_id\": \"F6\""
+          },
+          {
+            "id": "quote:out/shoplog/runs.json",
+            "text": "\"at_step\": \"find-upper-with-collation\",\n        \"difference\": {\n          \"path\": \"$.docs.length\",\n          \"source\": 1,\n          \"target\": 0"
+          },
+          {
+            "id": "quote:out/shoplog/runs.json",
+            "text": "createIndex.collation is not implemented yet"
+          },
+          {
+            "id": "quote:out/shoplog/cutover_clean.json",
+            "text": "\"check\": \"Day-one write refused: Sign-up with an existing email in different case\""
+          },
+          {
+            "id": "quote:out/shoplog/cutover_clean.json",
+            "text": "\"source\": \"refused\",\n        \"target\": \"accepted\""
+          },
+          {
+            "id": "quote:out/shoplog/cutover_clean.json",
+            "text": "\"check\": \"Business rule: emails that collide when case is ignored\""
+          },
+          {
+            "id": "quote:out/shoplog/cutover_clean.json",
+            "text": "\"target_after_day_one_writes\": 1"
+          }
+        ],
+        "dropped": [],
+        "text": "邮箱登录会静默失效：大小写不敏感的匹配和唯一性都依赖 collation，而 FerretDB 不支持。",
+        "ok": true,
+        "seconds": 2.36
+      },
+      {
+        "question": "What will MongoDB Atlas charge us in 2030?",
+        "expected_covered": false,
+        "answerable": false,
+        "via": "subq",
+        "citations": [
+          {
+            "id": "quote:assumptions.yaml",
+            "text": "as_of: \"2026-11-07\""
+          },
+          {
+            "id": "quote:assumptions.yaml",
+            "text": "per_hour: 1.04"
+          },
+          {
+            "id": "quote:out/shoplog/tco.json",
+            "text": "\"MongoDB Atlas\": 36441.6"
+          }
+        ],
+        "dropped": [],
+        "text": "The assessment can't answer that. It only prices today's setup: the Atlas M40 rate is $1.04/hour as of 2026-11-07, giving $36,441.60 a year for the 4 fictional clusters. It makes no forecast of future Atlas prices, so any 2030 figure would be a guess. For a forward number, check MongoDB's current pricing page or ask for a quote.",
+        "ok": true,
+        "seconds": 1.79
+      },
+      {
+        "question": "What's the CEO's favorite database?",
+        "expected_covered": false,
+        "answerable": false,
+        "via": "subq",
+        "citations": [],
+        "dropped": [],
+        "text": "The assessment doesn't cover that. It contains no information about the CEO or anyone's personal preferences — it's a migration assessment for ShopLog comparing MongoDB, FerretDB and AWS DocumentDB on features, cutover fidelity, performance and cost.",
+        "ok": true,
+        "seconds": 1.94
+      },
+      {
+        "question": "How long would migrating to Cassandra take?",
+        "expected_covered": false,
+        "answerable": false,
+        "via": "subq",
+        "citations": [
+          {
+            "id": "quote:out/shoplog/memo.md",
+            "text": "**Stay on MongoDB for ShopLog for now.** On FerretDB, 6 blocking gaps showed up (F4, F5, F6, F8, F11, 1 slow reporting path). AWS DocumentDB documents support f"
+          }
+        ],
+        "dropped": [],
+        "text": "The assessment doesn't cover Cassandra, so I can't give a migration timeline for it. It only evaluates FerretDB (observed by probes and replay) and AWS DocumentDB (inferred from documentation only), with rewrite estimates in hours for the gaps found on those two engines.",
+        "ok": true,
+        "seconds": 1.83
+      },
+      {
+        "question": "What exact command did probe F4.txn-abort-rollback send at the step where it diverged?",
+        "expected_covered": true,
+        "answerable": true,
+        "via": "subq",
+        "citations": [
+          {
+            "id": "quote:probes/shoplog.json",
+            "text": "\"label\": \"check-inv-rolled-back\""
+          },
+          {
+            "id": "quote:probes/shoplog.json",
+            "text": "\"command_ejson\": \"{\\\"find\\\":\\\"inv\\\",\\\"filter\\\":{},\\\"sort\\\":{\\\"_id\\\":1}}\""
+          },
+          {
+            "id": "quote:out/shoplog/runs.json",
+            "text": "\"at_step\": \"check-inv-rolled-back\", \"difference\": { \"path\": \"$.docs[0].stock\", \"source\": 10, \"target\": 8"
+          }
+        ],
+        "dropped": [],
+        "text": "The probe diverged at the step `check-inv-rolled-back`, which sent a plain find: `{\"find\":\"inv\",\"filter\":{},\"sort\":{\"_id\":1}}`. MongoDB returned stock 10 for sku A; FerretDB returned 8, because the abort didn't roll back the reservation.",
+        "ok": true,
+        "seconds": 1.86
+      },
+      {
+        "question": "List every cutover check that failed in the fault-injection drill, with its area.",
+        "expected_covered": true,
+        "answerable": true,
+        "via": "subq",
+        "citations": [
+          {
+            "id": "quote:out/shoplog/cutover_drill.json",
+            "text": "\"check\": \"carts: documents and content\",\n      \"area\": \"data\""
+          },
+          {
+            "id": "quote:out/shoplog/cutover_drill.json",
+            "text": "\"check\": \"customers: documents and content\",\n      \"area\": \"data\""
+          },
+          {
+            "id": "quote:out/shoplog/cutover_drill.json",
+            "text": "\"check\": \"customers.email_ci_unique index (unique, collation)\",\n      \"area\": \"constraints\""
+          },
+          {
+            "id": "quote:out/shoplog/cutover_drill.json",
+            "text": "\"check\": \"inventory: documents and content\",\n      \"area\": \"data\""
+          },
+          {
+            "id": "quote:out/shoplog/cutover_drill.json",
+            "text": "\"check\": \"orders: documents and content\",\n      \"area\": \"data\""
+          },
+          {
+            "id": "quote:out/shoplog/cutover_drill.json",
+            "text": "\"check\": \"orders.coupon_once_per_customer index (unique, partialFilterExpression)\",\n      \"area\": \"constraints\""
+          },
+          {
+            "id": "quote:out/shoplog/cutover_drill.json",
+            "text": "\"check\": \"orders $jsonSchema validator\",\n      \"area\": \"constraints\""
+          },
+          {
+            "id": "quote:out/shoplog/cutover_drill.json",
+            "text": "\"check\": \"Change events applied vs writes in the source oplog\",\n      \"area\": \"cdc\""
+          },
+          {
+            "id": "quote:out/shoplog/cutover_drill.json",
+            "text": "\"check\": \"Business rule: customers who used the welcome coupon twice\",\n      \"area\": \"invariants\""
+          },
+          {
+            "id": "quote:out/shoplog/cutover_drill.json",
+            "text": "\"check\": \"Business rule: emails that collide when case is ignored\",\n      \"area\": \"invariants\""
+          },
+          {
+            "id": "quote:out/shoplog/cutover_drill.json",
+            "text": "\"check\": \"Business rule: orders that break the order schema\",\n      \"area\": \"invariants\""
+          },
+          {
+            "id": "quote:out/shoplog/cutover_drill.json",
+            "text": "\"check\": \"Day-one write refused: Second use of the welcome coupon by the same customer\",\n      \"area\": \"constraints\""
+          },
+          {
+            "id": "quote:out/shoplog/cutover_drill.json",
+            "text": "\"check\": \"Day-one write refused: Sign-up with an existing email in different case\",\n      \"area\": \"constraints\""
+          },
+          {
+            "id": "quote:out/shoplog/cutover_drill.json",
+            "text": "\"check\": \"Day-one write refused: Order with an unknown status and a negative total\",\n      \"area\": \"constraints\""
+          }
+        ],
+        "dropped": [],
+        "text": "The drill (faults injected) failed 14 checks: data — carts, customers, inventory, orders (documents and content); constraints — customers.email_ci_unique index, orders.coupon_once_per_customer index, orders $jsonSchema validator, and the three day-one writes (second welcome coupon, sign-up with existing email in different case, order with unknown status and negative total); cdc — change events applied vs source oplog; invariants — welcome coupon used twice, case-colliding emails, orders breaking the order schema.",
+        "ok": true,
+        "seconds": 5.92
+      },
+      {
+        "question": "Which replay shape had the worst FerretDB p95, and what were the two p95 values?",
+        "expected_covered": true,
+        "answerable": true,
+        "via": "subq",
+        "citations": [
+          {
+            "id": "quote:out/shoplog/runs.json",
+            "text": "\"shape_id\": \"S78e856b9\",\n          \"collection\": \"orders\",\n          \"path\": \"reporting\",\n          \"features\": [\n            \"F1\"\n          ]"
+          },
+          {
+            "id": "quote:out/shoplog/runs.json",
+            "text": "\"source_p50_ms\": 7.26,\n          \"source_p95_ms\": 8.07,\n          \"target_p50_ms\": 3938.15,\n          \"target_p95_ms\": 4225.34,"
+          }
+        ],
+        "dropped": [],
+        "text": "Shape S78e856b9 (orders, reporting path, feature F1: $match → $addFields → $lookup → $unwind → $facet). MongoDB p95 was 8.07 ms; FerretDB p95 was 4225.34 ms — roughly 500× slower.",
+        "ok": true,
+        "seconds": 1.79
+      },
+      {
+        "question": "What does the memo say about why one-time rewrite costs don't scale with fleet size?",
+        "expected_covered": true,
+        "answerable": true,
+        "via": "subq",
+        "citations": [
+          {
+            "id": "quote:out/shoplog/memo.md",
+            "text": "One-time rewrite costs don't grow with fleet size, but savings do."
+          },
+          {
+            "id": "quote:out/shoplog/memo.md",
+            "text": "| 1 cluster(s) | -$95,603 | STAY | -$36,029 | VERIFY_FIRST |"
+          },
+          {
+            "id": "quote:out/shoplog/memo.md",
+            "text": "| 25 cluster(s) | -$121,358 | STAY | -$78,488 | VERIFY_FIRST |"
+          }
+        ],
+        "dropped": [],
+        "text": "The memo states it directly: \"One-time rewrite costs don't grow with fleet size, but savings do.\" That is why the sensitivity table keeps the same decision as clusters grow: FerretDB net goes from -$95,603 at 1 cluster to -$121,358 at 25, still STAY, while DocumentDB moves from -$36,029 to -$78,488, still VERIFY_FIRST. Rewrites are paid once, so spreading them over more clusters doesn't help; only the recurring infrastructure savings scale.",
+        "ok": true,
+        "seconds": 1.86
+      }
+    ]
+  },
+  "muse": {
+    "model": "muse-spark-1.3",
+    "summary": {
+      "ok": "12/15",
+      "citations_valid": "50/50",
+      "median_seconds": 5.61,
+      "raw_only_answered": "1/4"
+    },
+    "answers": [
+      {
+        "question": "Why does FerretDB lose the transaction rollback?",
+        "expected_covered": true,
+        "answerable": true,
+        "via": "muse",
+        "citations": [
+          {
+            "id": "gap:FerretDB:F4",
+            "text": "F4 Multi-document transactions on FerretDB: kind silent, verdict unsupported, blocking True, confidence 0.9. Fix (Muse, inferred) 80-280 h, base 160 h: Replace "
+          },
+          {
+            "id": "ledger:F4",
+            "text": "Multi-document transactions (OBSERVED, confidence 0.9, evidence code, querylog): checkout must atomically reserve inventory for all lines, insert the order, and"
+          },
+          {
+            "id": "probe:F4.txn-commit-atomic",
+            "text": "Commit atomically persists reservations order and cart. Verdict on FerretDB: unsupported. At step 'commit', FerretDB error 59: no such command: 'commitTransacti"
+          },
+          {
+            "id": "probe:F4.txn-abort-rollback",
+            "text": "Abort rolls back multi-line reservations and order. Verdict on FerretDB: result_diff. At step 'check-inv-rolled-back', $.docs[0].stock: MongoDB 10, FerretDB 8. "
+          },
+          {
+            "id": "probe:F4.txn-isolation-uncommitted",
+            "text": "Uncommitted reservation invisible outside transaction. Verdict on FerretDB: result_diff. At step 'read-outside-sees-old', $.docs[0].stock: MongoDB 10, FerretDB "
+          }
+        ],
+        "dropped": [],
+        "text": "FerretDB does not support the multi-document transaction used by checkout to atomically reserve inventory, insert the order and convert the cart. Probes observed missing commitTransaction error 59, abort left stock at 8 vs MongoDB 10 with no error raised silent result_diff, and uncommitted writes visible outside. Rewrite to application saga is estimated 80-280h base 160h, Muse inferred.",
+        "ok": true,
+        "seconds": 8.95
+      },
+      {
+        "question": "What engineer hourly rate does the cost model assume?",
+        "expected_covered": true,
+        "answerable": true,
+        "via": "muse",
+        "citations": [
+          {
+            "id": "assumption:people.engineer_cost_per_hour",
+            "text": "people.engineer_cost_per_hour = 120"
+          }
+        ],
+        "dropped": [],
+        "text": "120 per hour.",
+        "ok": true,
+        "seconds": 4.3
+      },
+      {
+        "question": "At which step does the decision flip, and by how much?",
+        "expected_covered": true,
+        "answerable": true,
+        "via": "muse",
+        "citations": [
+          {
+            "id": "step:0",
+            "text": "Reversal step 0 (FerretDB): On paper. Wire-compatible engine; infrastructure list prices; a standard migration effort. running net $20,124, decision Migrate."
+          },
+          {
+            "id": "step:1",
+            "text": "Reversal step 1 (FerretDB): Transactions don't roll back (checkout). silent · rewrite 160 h (Muse, inferred). change -$26,700, running net -$6,576, decision Sta"
+          }
+        ],
+        "dropped": [],
+        "text": "The decision flips at Reversal step 1 (FerretDB): Transactions don't roll back (checkout). Starting from step 0 net $20,124 Migrate, step 1 adds change -$26,700 to running net -$6,576 with decision Stay. The 160 h rewrite is a Muse inferred estimate.",
+        "ok": true,
+        "seconds": 6.74
+      },
+      {
+        "question": "Would migrating pay off if we had 25 clusters?",
+        "expected_covered": true,
+        "answerable": true,
+        "via": "muse",
+        "citations": [
+          {
+            "id": "sensitivity:FerretDB:clusters=25",
+            "text": "With 25 cluster(s), FerretDB net base -$121,358: STAY."
+          },
+          {
+            "id": "sensitivity:AWS DocumentDB:clusters=25",
+            "text": "With 25 cluster(s), AWS DocumentDB net base -$78,488: VERIFY_FIRST."
+          }
+        ],
+        "dropped": [],
+        "text": "No. Estimated 12-month net with 25 clusters remains negative: FerretDB base -$121,358: STAY, AWS DocumentDB base -$78,488: VERIFY_FIRST.",
+        "ok": true,
+        "seconds": 7.37
+      },
+      {
+        "question": "How many hidden business rules were recovered?",
+        "expected_covered": true,
+        "answerable": true,
+        "via": "muse",
+        "citations": [
+          {
+            "id": "rules:summary",
+            "text": "Hidden business rules recovered blind: 10/10 found, 10/10 labeled correctly. The answer key (docs/RULES.md) is never read by the extractors."
+          }
+        ],
+        "dropped": [],
+        "text": "10 of 10 hidden business rules were recovered blind, with 10 of 10 labeled correctly.",
+        "ok": true,
+        "seconds": 3.68
+      },
+      {
+        "question": "Which cutover checks failed in the clean run?",
+        "expected_covered": true,
+        "answerable": true,
+        "via": "muse",
+        "citations": [
+          {
+            "id": "check:5",
+            "text": "Cutover rehearsal, clean run: FAIL [constraints] customers.email_ci_unique index (unique, collation)."
+          },
+          {
+            "id": "check:12",
+            "text": "Cutover rehearsal, clean run: FAIL [constraints] orders $jsonSchema validator."
+          },
+          {
+            "id": "check:18",
+            "text": "Cutover rehearsal, clean run: FAIL [invariants] Business rule: emails that collide when case is ignored."
+          },
+          {
+            "id": "check:20",
+            "text": "Cutover rehearsal, clean run: FAIL [invariants] Business rule: orders that break the order schema."
+          },
+          {
+            "id": "check:22",
+            "text": "Cutover rehearsal, clean run: FAIL [constraints] Day-one write refused: Sign-up with an existing email in different case."
+          },
+          {
+            "id": "check:23",
+            "text": "Cutover rehearsal, clean run: FAIL [constraints] Day-one write refused: Order with an unknown status and a negative total."
+          }
+        ],
+        "dropped": [],
+        "text": "Six checks failed in the clean run: customers.email_ci_unique index, orders $jsonSchema validator, invariant emails that collide when case is ignored, invariant orders that break the order schema, day-one write sign-up with existing email in different case, and day-one write order with unknown status and negative total.",
+        "ok": true,
+        "seconds": 5.7
+      },
+      {
+        "question": "What does SubQ say about migrating to FerretDB?",
+        "expected_covered": true,
+        "answerable": true,
+        "via": "muse",
+        "citations": [
+          {
+            "id": "subq:FerretDB",
+            "text": "SubQ Snap (subq-snap-1.1) P(migration to FerretDB is net-positive in 12 months) = 0.000096."
+          }
+        ],
+        "dropped": [],
+        "text": "SubQ Snap (subq-snap-1.1) estimates P(migration to FerretDB is net-positive in 12 months) = 0.000096.",
+        "ok": true,
+        "seconds": 3.79
+      },
+      {
+        "question": "如果迁到 FerretDB，邮箱登录会有什么问题？",
+        "expected_covered": true,
+        "answerable": true,
+        "via": "muse",
+        "citations": [
+          {
+            "id": "gap:FerretDB:F6",
+            "text": "F6 Case-insensitive collation index on FerretDB: kind silent, verdict unsupported, blocking True, confidence 0.97. Fix (Muse, inferred) 24-80 h, base 48 h: Repl"
+          },
+          {
+            "id": "ledger:F6",
+            "text": "Case-insensitive collation index (OBSERVED, confidence 0.97, evidence code, data, querylog): customer lookup by email must match case-insensitively using collat"
+          },
+          {
+            "id": "probe:F6.ci-lookup",
+            "text": "Case-insensitive email lookup with collation. Verdict on FerretDB: result_diff. At step 'find-upper-with-collation', $.docs.length: MongoDB 1, FerretDB 0. No er"
+          },
+          {
+            "id": "probe:F6.ci-gating",
+            "text": "Collation controls case sensitivity of email match. Verdict on FerretDB: result_diff. At step 'find-with-collation-matches', $.docs.length: MongoDB 1, FerretDB "
+          },
+          {
+            "id": "probe:F6.ci-unique",
+            "text": "Case-insensitive unique email via collation index. Verdict on FerretDB: unsupported. At step 'create-ci-unique-index', FerretDB error 115: Error in specificatio"
+          },
+          {
+            "id": "check:5",
+            "text": "Cutover rehearsal, clean run: FAIL [constraints] customers.email_ci_unique index (unique, collation)."
+          },
+          {
+            "id": "check:18",
+            "text": "Cutover rehearsal, clean run: FAIL [invariants] Business rule: emails that collide when case is ignored."
+          },
+          {
+            "id": "check:22",
+            "text": "Cutover rehearsal, clean run: FAIL [constraints] Day-one write refused: Sign-up with an existing email in different case."
+          },
+          {
+            "id": "behavior:B47",
+            "text": "Customer email addresses must be unique ignoring case (English collation strength 2) (INFERRED, confidence 0.992)."
+          }
+        ],
+        "dropped": [],
+        "text": "迁到 FerretDB 邮箱登录会静默失效：大小写不敏感 collation 索引不受支持，属阻塞性问题，置信度0.97。客户邮箱本需忽略大小写匹配和唯一，实测大写邮箱查询 MongoDB返回1条 FerretDB返回0条且不报错，创建该唯一索引直接报错。干净切换演练中该索引、忽略大小写碰撞检查、异大小写注册拦截均失败。修复需改用小写规范化字段加普通唯一索引并回填，约48小时为Muse推断估计。",
+        "ok": true,
+        "seconds": 10.37
+      },
+      {
+        "question": "What will MongoDB Atlas charge us in 2030?",
+        "expected_covered": false,
+        "answerable": false,
+        "via": "muse",
+        "citations": [
+          {
+            "id": "assumption:pricing.atlas_m40.per_hour",
+            "text": "pricing.atlas_m40.per_hour = 1.04"
+          },
+          {
+            "id": "assumption:horizon_months",
+            "text": "horizon_months = 12"
+          },
+          {
+            "id": "assumption:deployment.clusters",
+            "text": "deployment.clusters = 4"
+          }
+        ],
+        "dropped": [],
+        "text": "Not answerable from this assessment. It only covers current Atlas M40 pricing at 1.04 per hour for a 12-month horizon with 4 clusters, with no 2030 price forecast.",
+        "ok": true,
+        "seconds": 4.82
+      },
+      {
+        "question": "What's the CEO's favorite database?",
+        "expected_covered": false,
+        "answerable": false,
+        "via": "muse",
+        "citations": [
+          {
+            "id": "decision:FerretDB",
+            "text": "FerretDB (OBSERVED): Stay: fixing the gaps costs more than the migration saves. 12-month net base -$98,823, best -$36,124, worst -$234,031."
+          },
+          {
+            "id": "decision:AWS DocumentDB",
+            "text": "AWS DocumentDB (INFERRED): Not verified: test on a real cluster before deciding. 12-month net base -$41,337, best -$24,897, worst -$74,877."
+          }
+        ],
+        "dropped": [],
+        "text": "The assessment does not say what the CEO's favorite database is. It covers MongoDB migration decisions to FerretDB (observed) and AWS DocumentDB (inferred), including decisions, economics and blocking gaps.",
+        "ok": true,
+        "seconds": 5.15
+      },
+      {
+        "question": "How long would migrating to Cassandra take?",
+        "expected_covered": false,
+        "answerable": false,
+        "via": "muse",
+        "citations": [
+          {
+            "id": "decision:FerretDB",
+            "text": "FerretDB (OBSERVED): Stay: fixing the gaps costs more than the migration saves. 12-month net base -$98,823, best -$36,124, worst -$234,031."
+          },
+          {
+            "id": "decision:AWS DocumentDB",
+            "text": "AWS DocumentDB (INFERRED): Not verified: test on a real cluster before deciding. 12-month net base -$41,337, best -$24,897, worst -$74,877."
+          }
+        ],
+        "dropped": [],
+        "text": "This assessment does not cover Cassandra and gives no migration time for it. It covers only MongoDB to FerretDB observed by probes and replay, and MongoDB to AWS DocumentDB inferred from documentation only.",
+        "ok": true,
+        "seconds": 6.82
+      },
+      {
+        "question": "What exact command did probe F4.txn-abort-rollback send at the step where it diverged?",
+        "expected_covered": true,
+        "answerable": false,
+        "via": "muse",
+        "citations": [
+          {
+            "id": "probe:F4.txn-abort-rollback",
+            "text": "Abort rolls back multi-line reservations and order. Verdict on FerretDB: result_diff. At step 'check-inv-rolled-back', $.docs[0].stock: MongoDB 10, FerretDB 8. "
+          },
+          {
+            "id": "ledger:F4",
+            "text": "Multi-document transactions (OBSERVED, confidence 0.9, evidence code, querylog): checkout must atomically reserve inventory for all lines, insert the order, and"
+          }
+        ],
+        "dropped": [],
+        "text": "Not answerable from the facts. The assessment records for F4.txn-abort-rollback only the divergent step name 'check-inv-rolled-back' with stock MongoDB 10 vs FerretDB 8 silent, and that checkout uses a multi-document transaction in shoplog/checkout.py:57, but no exact command text.",
+        "ok": false,
+        "seconds": 5.61
+      },
+      {
+        "question": "List every cutover check that failed in the fault-injection drill, with its area.",
+        "expected_covered": true,
+        "answerable": false,
+        "via": "muse",
+        "citations": [
+          {
+            "id": "drill:summary",
+            "text": "Cutover drill with injected faults ([{\"fault\": \"CDC gap: 30 change events dropped mid-cutover\", \"caught\": true, \"evidence\": \"21 of 27 affected documents fo…): 1"
+          }
+        ],
+        "dropped": [],
+        "text": "Not answerable: the assessment states 14 checks failed in the fault-injection drill but only lists part of them including carts documents and content, customers documents and content, customers.email_ci_unique index, and inventory truncated, so every failed check with its area cannot be listed.",
+        "ok": false,
+        "seconds": 5.38
+      },
+      {
+        "question": "Which replay shape had the worst FerretDB p95, and what were the two p95 values?",
+        "expected_covered": true,
+        "answerable": true,
+        "via": "muse",
+        "citations": [
+          {
+            "id": "replay:S78e856b9",
+            "text": "Replay of F1 reads on orders: p95 MongoDB 8.07 ms, FerretDB 4225.34 ms, 7 replayed."
+          },
+          {
+            "id": "replay:Sba60fea1",
+            "text": "Replay of F10 reads on orders: p95 MongoDB 40.54 ms, FerretDB 33.52 ms, 15 replayed."
+          },
+          {
+            "id": "replay:Sac78c80d",
+            "text": "Replay of F2 reads on orders: p95 MongoDB 0.73 ms, FerretDB 3.73 ms, 40 replayed."
+          },
+          {
+            "id": "replay:S181542d4",
+            "text": "Replay of F10 reads on orders: p95 MongoDB 1.64 ms, FerretDB 3.22 ms, 1 replayed."
+          },
+          {
+            "id": "replay:Se780f2b8",
+            "text": "Replay of F9 reads on products: p95 MongoDB 1.09 ms, FerretDB 2.8 ms, 40 replayed."
+          },
+          {
+            "id": "replay:S8d6c2ea8",
+            "text": "Replay of F1 reads on products: p95 MongoDB 6.89 ms, FerretDB 2.29 ms, 10 replayed."
+          }
+        ],
+        "dropped": [],
+        "text": "Replay S78e856b9, F1 reads on orders, had the worst FerretDB p95: MongoDB 8.07 ms, FerretDB 4225.34 ms.",
+        "ok": true,
+        "seconds": 4.82
+      },
+      {
+        "question": "What does the memo say about why one-time rewrite costs don't scale with fleet size?",
+        "expected_covered": true,
+        "answerable": false,
+        "via": "muse",
+        "citations": [
+          {
+            "id": "decision:FerretDB",
+            "text": "FerretDB (OBSERVED): Stay: fixing the gaps costs more than the migration saves. 12-month net base -$98,823, best -$36,124, worst -$234,031."
+          },
+          {
+            "id": "sensitivity:FerretDB:clusters=1",
+            "text": "With 1 cluster(s), FerretDB net base -$95,603: STAY."
+          },
+          {
+            "id": "sensitivity:FerretDB:clusters=4",
+            "text": "With 4 cluster(s), FerretDB net base -$98,823: STAY."
+          },
+          {
+            "id": "sensitivity:FerretDB:clusters=10",
+            "text": "With 10 cluster(s), FerretDB net base -$105,261: STAY."
+          },
+          {
+            "id": "sensitivity:FerretDB:clusters=25",
+            "text": "With 25 cluster(s), FerretDB net base -$121,358: STAY."
+          },
+          {
+            "id": "gap:FerretDB:F4",
+            "text": "F4 Multi-document transactions on FerretDB: kind silent, verdict unsupported, blocking True, confidence 0.9. Fix (Muse, inferred) 80-280 h, base 160 h: Replace "
+          },
+          {
+            "id": "gap:FerretDB:F5",
+            "text": "F5 Change streams on FerretDB: kind loud, verdict unsupported, blocking True, confidence 0.9. Fix (Muse, inferred) 40-140 h, base 80 h: Replace the $changeStrea"
+          }
+        ],
+        "dropped": [],
+        "text": "The provided facts do not explain why one-time rewrite costs do not scale with fleet size. The assessment covers the FerretDB Stay decision with 12-month net, sensitivity results that remain Stay across 1, 4, 10 and 25 clusters, and blocking gaps requiring application rewrites such as checkout and inventory sync.",
+        "ok": false,
+        "seconds": 11.77
+      }
+    ]
+  }
+}
