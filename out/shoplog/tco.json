@@ -128,7 +128,7 @@
           "kind": "silent",
           "verdict": "result_diff",
           "confidence": 0.97,
-          "blocking": true,
+          "blocking": false,
           "evidence": [
             {
               "probe_id": "F3.arrayfilters-refund-reviewed",
@@ -180,12 +180,44 @@
             "errors": 0
           },
           "schema_rejections": [],
-          "estimate": {
-            "approach": "Replace server-side arrayFilters/$[] updates in shoplog/refunds.py with client-side read-modify-write using indexed $set with version-guarded retry. Add audit/repair for silently dropped reviewed_by fields and regression tests for multi-identifier filters.",
-            "hours_base": 56.0,
-            "hours_high": 110.0,
-            "hours_low": 24.0
-          }
+          "engine_only": true,
+          "app_exposure": {
+            "engine_only": true,
+            "replay": {
+              "replayed": 56,
+              "equal": 56,
+              "different": 0,
+              "errors": 0
+            },
+            "probes": {
+              "F3.arrayfilters-refund-reviewed": {
+                "status": "not_sent_by_app",
+                "step": "two identifiers only line A",
+                "kind": "update",
+                "missing": [
+                  "$[<identifier>] x2 in one update"
+                ]
+              },
+              "F3.arrayfilters-two-ids-allpos": {
+                "status": "not_sent_by_app",
+                "step": "two identifiers same element",
+                "kind": "update",
+                "missing": [
+                  "$[<identifier>] x2 in one update",
+                  "$lt"
+                ]
+              },
+              "F3.arrayfilters-pos-updates": {
+                "status": "not_sent_by_app",
+                "step": "two-identifier filtered update line 1",
+                "kind": "update",
+                "missing": [
+                  "$[<identifier>] x2 in one update"
+                ]
+              }
+            }
+          },
+          "estimate": null
         },
         {
           "key": "behavior:F4",
@@ -242,6 +274,30 @@
             "errors": 0
           },
           "schema_rejections": [],
+          "engine_only": false,
+          "app_exposure": {
+            "engine_only": false,
+            "replay": {
+              "replayed": 0,
+              "equal": 0,
+              "different": 0,
+              "errors": 0
+            },
+            "probes": {
+              "F4.txn-abort-rollback": {
+                "status": "unknown",
+                "reason": "uses transactions, change streams or TTL waits, which the query log cannot match one command at a time"
+              },
+              "F4.txn-commit-atomic": {
+                "status": "unknown",
+                "reason": "uses transactions, change streams or TTL waits, which the query log cannot match one command at a time"
+              },
+              "F4.txn-isolation-uncommitted": {
+                "status": "unknown",
+                "reason": "uses transactions, change streams or TTL waits, which the query log cannot match one command at a time"
+              }
+            }
+          },
           "estimate": {
             "approach": "Replace the multi-document transaction in shoplog/checkout.py:57 with an application saga: idempotent pending-order insert, conditional inventory decrements, then finalize/cancel with compensating rollbacks plus a background reconciler and repair for partial stocks/orders.",
             "hours_base": 160,
@@ -296,6 +352,30 @@
             "errors": 0
           },
           "schema_rejections": [],
+          "engine_only": false,
+          "app_exposure": {
+            "engine_only": false,
+            "replay": {
+              "replayed": 0,
+              "equal": 0,
+              "different": 0,
+              "errors": 0
+            },
+            "probes": {
+              "F5.cs-filter-update-replace": {
+                "status": "unknown",
+                "reason": "uses transactions, change streams or TTL waits, which the query log cannot match one command at a time"
+              },
+              "F5.cs-fulldocument-lookup": {
+                "status": "unknown",
+                "reason": "uses transactions, change streams or TTL waits, which the query log cannot match one command at a time"
+              },
+              "F5.cs-event-per-change": {
+                "status": "unknown",
+                "reason": "uses transactions, change streams or TTL waits, which the query log cannot match one command at a time"
+              }
+            }
+          },
           "estimate": {
             "approach": "Replace the $changeStream watcher in shoplog/inventory_sync.py with indexed polling on updatedAt/_id plus a persisted checkpoint and idempotent apply, adding tombstones/indexes to cover filtered update/replace and fullDocument lookup. Add catch-up/backfill verification and lag/duplicate testing before rollout.",
             "hours_base": 80,
@@ -365,6 +445,28 @@
               "error": "Error in specification { \"unique\" : true, \"name\" : \"email_ci_unique\", \"key\" : { \"email\" : 1 }, \"collation\" : { \"locale\" : \"en\", \"strength\" : 2 } } :: caused by :: createIndex.collation is not implemented yet, full error: {'ok': 0.0, 'errmsg': 'Error in specification { \"unique\" : true, \"name\" : \"emai"
             }
           ],
+          "engine_only": false,
+          "app_exposure": {
+            "engine_only": false,
+            "replay": {
+              "replayed": 40,
+              "equal": 23,
+              "different": 17,
+              "errors": 0
+            },
+            "probes": {
+              "F6.ci-lookup": {
+                "status": "sent_by_app"
+              },
+              "F6.ci-unique": {
+                "status": "unknown",
+                "reason": "no command in the probe has a recorded counterpart of the same kind"
+              },
+              "F6.ci-gating": {
+                "status": "sent_by_app"
+              }
+            }
+          },
           "estimate": {
             "approach": "Replace collation-based matching/uniqueness with a normalized lowercase email field with a standard unique index and update all lookups/writes to use it. Backfill and de-duplicate existing customers with conflicting case variants, then verify case-insensitive signup/login paths.",
             "hours_base": 48.0,
@@ -431,6 +533,27 @@
             "errors": 0
           },
           "schema_rejections": [],
+          "engine_only": false,
+          "app_exposure": {
+            "engine_only": false,
+            "replay": {
+              "replayed": 0,
+              "equal": 0,
+              "different": 0,
+              "errors": 0
+            },
+            "probes": {
+              "F8.orders-required-fields": {
+                "status": "sent_by_app"
+              },
+              "F8.orders-enum-total": {
+                "status": "sent_by_app"
+              },
+              "F8.orders-types-update": {
+                "status": "sent_by_app"
+              }
+            }
+          },
           "estimate": {
             "approach": "Replace DB-level $jsonSchema enforcement with a shared application validator for orders inserts/updates covering required fields, enum/minimum and bsonTypes. Audit and repair any invalid orders already written to FerretDB and add regression tests verifying rejections without relying on error 121.",
             "hours_base": 28.0,
@@ -498,17 +621,17 @@
         "search_service_annual": 11937.6,
         "infra_savings": 7227.45,
         "net": {
-          "best": -41503.7,
-          "base": -113042.55,
-          "worst": -272231.4
+          "best": -36123.7,
+          "base": -98822.55,
+          "worst": -234031.4
         },
         "breakdown": {
           "best": {
             "ops_cost": 5760,
             "migration_hours": 24,
-            "rewrite_hours": 280.0,
-            "one_time_cost": 36480.0,
-            "residual_risk_cost": 12250.0,
+            "rewrite_hours": 256.0,
+            "one_time_cost": 33600.0,
+            "residual_risk_cost": 9750.0,
             "infra_savings": 12986.3,
             "lines": {
               "infrastructure": 11517.7,
@@ -516,18 +639,18 @@
               "scale_ups": 0.0,
               "extra_services": 11937.6,
               "operations": 5760,
-              "migration_and_rewrites": 36480.0,
-              "person_days": 38.0,
-              "incidents": 12250.0,
+              "migration_and_rewrites": 33600.0,
+              "person_days": 35.0,
+              "incidents": 9750.0,
               "plan": null
             }
           },
           "base": {
             "ops_cost": 11520,
             "migration_hours": 40,
-            "rewrite_hours": 560.0,
-            "one_time_cost": 72000.0,
-            "residual_risk_cost": 36750.0,
+            "rewrite_hours": 504.0,
+            "one_time_cost": 65280.0,
+            "residual_risk_cost": 29250.0,
             "infra_savings": 7227.45,
             "lines": {
               "infrastructure": 11517.7,
@@ -535,18 +658,18 @@
               "scale_ups": 5758.85,
               "extra_services": 11937.6,
               "operations": 11520,
-              "migration_and_rewrites": 72000.0,
-              "person_days": 75.0,
-              "incidents": 36750.0,
+              "migration_and_rewrites": 65280.0,
+              "person_days": 68.0,
+              "incidents": 29250.0,
               "plan": null
             }
           },
           "worst": {
             "ops_cost": 23040,
             "migration_hours": 80,
-            "rewrite_hours": 988.0,
-            "one_time_cost": 128160.0,
-            "residual_risk_cost": 122500.00000000001,
+            "rewrite_hours": 878.0,
+            "one_time_cost": 114960.0,
+            "residual_risk_cost": 97500.0,
             "infra_savings": 1468.6,
             "lines": {
               "infrastructure": 11517.7,
@@ -554,9 +677,9 @@
               "scale_ups": 11517.7,
               "extra_services": 11937.6,
               "operations": 23040,
-              "migration_and_rewrites": 128160.0,
-              "person_days": 133.5,
-              "incidents": 122500.0,
+              "migration_and_rewrites": 114960.0,
+              "person_days": 119.8,
+              "incidents": 97500.0,
               "plan": null
             }
           }
@@ -569,28 +692,28 @@
       "decision_text": "Stay: fixing the gaps costs more than the migration saves",
       "sensitivity": {
         "atlas_per_node": {
-          "net_base": -40159.35,
+          "net_base": -25939.35,
           "infra_savings": 80110.65,
           "decision": "STAY"
         },
         "clusters": {
           "1": {
-            "net_base": -109823.13,
+            "net_base": -95603.13,
             "infra_savings": 1806.87,
             "decision": "STAY"
           },
           "4": {
-            "net_base": -113042.55,
+            "net_base": -98822.55,
             "infra_savings": 7227.45,
             "decision": "STAY"
           },
           "10": {
-            "net_base": -119481.36,
+            "net_base": -105261.36,
             "infra_savings": 18068.64,
             "decision": "STAY"
           },
           "25": {
-            "net_base": -135578.4,
+            "net_base": -121358.4,
             "infra_savings": 45171.6,
             "decision": "STAY"
           }
@@ -782,6 +905,21 @@
     "probabilities": {
       "FerretDB": 0.0001834136201068759,
       "AWS DocumentDB": 0.00035985204158350825
+    },
+    "carried_from": {
+      "run_id": "20261109T124841Z",
+      "label": "run 20261109T124841Z's answer, not re-asked",
+      "detail": "These SubQ answers are from run 20261109T124841Z and were not re-asked after the cost model changed: they were given when F3 still counted as blocking (7 blocking gaps on FerretDB, 12-month net -$113,043); the cost model now shows 6 and -$98,823.",
+      "blocking_when_asked": [
+        "behavior:F3",
+        "behavior:F4",
+        "behavior:F5",
+        "behavior:F6",
+        "behavior:F8",
+        "documented:F11",
+        "performance:S78e856b9"
+      ],
+      "net_when_asked": -113042.55
     }
   },
   "reversal": {
@@ -795,19 +933,11 @@
         "decision": "Migrate"
       },
       {
-        "step": "arrayFilters / positional $[<id>] updates",
-        "gap_key": "behavior:F3",
-        "evidence": "silent \u00b7 rewrite 56 h (Muse, inferred)",
-        "change": -14220.0,
-        "net": 5903.9,
-        "decision": "Migrate"
-      },
-      {
         "step": "Transactions don't roll back (checkout)",
         "gap_key": "behavior:F4",
         "evidence": "silent \u00b7 rewrite 160 h (Muse, inferred)",
         "change": -26700.0,
-        "net": -20796.1,
+        "net": -6576.1,
         "decision": "Stay"
       },
       {
@@ -815,7 +945,7 @@
         "gap_key": "behavior:F6",
         "evidence": "silent \u00b7 rewrite 48 h (Muse, inferred)",
         "change": -13260.0,
-        "net": -34056.1,
+        "net": -19836.1,
         "decision": "Stay"
       },
       {
@@ -823,7 +953,7 @@
         "gap_key": "behavior:F8",
         "evidence": "silent \u00b7 rewrite 28 h (Muse, inferred)",
         "change": -10860.0,
-        "net": -44916.1,
+        "net": -30696.1,
         "decision": "Stay"
       },
       {
@@ -831,7 +961,7 @@
         "gap_key": "behavior:F5",
         "evidence": "loud \u00b7 rewrite 80 h (Muse, inferred)",
         "change": -11100.0,
-        "net": -56016.1,
+        "net": -41796.1,
         "decision": "Stay"
       },
       {
@@ -839,7 +969,7 @@
         "gap_key": "performance:S78e856b9",
         "evidence": "performance \u00b7 rewrite 48 h (Muse, inferred)",
         "change": -15268.85,
-        "net": -71284.95,
+        "net": -57064.95,
         "decision": "Stay"
       },
       {
@@ -847,24 +977,39 @@
         "gap_key": "documented:F11",
         "evidence": "documented conflict \u00b7 rewrite 140 h (Muse, inferred)",
         "change": -30237.6,
-        "net": -101522.55,
+        "net": -87302.55,
         "decision": "Stay"
       },
       {
         "step": "Running it yourself",
         "evidence": "Self-managed operations (assumption)",
         "change": -11520,
-        "net": -113042.55,
+        "net": -98822.55,
         "decision": "Stay"
       }
     ],
-    "flipped_at": 2,
+    "flipped_at": 1,
     "adds_up": true,
-    "final_net": -113042.55,
+    "final_net": -98822.55,
     "subq": {
       "on_paper": 0.9992198944091797,
       "with_evidence": 0.0001834136201068759,
-      "model": "subq-snap-1.1"
+      "model": "subq-snap-1.1",
+      "carried_from": {
+        "run_id": "20261109T124841Z",
+        "label": "run 20261109T124841Z's answer, not re-asked",
+        "detail": "These SubQ answers are from run 20261109T124841Z and were not re-asked after the cost model changed: they were given when F3 still counted as blocking (7 blocking gaps on FerretDB, 12-month net -$113,043); the cost model now shows 6 and -$98,823.",
+        "blocking_when_asked": [
+          "behavior:F3",
+          "behavior:F4",
+          "behavior:F5",
+          "behavior:F6",
+          "behavior:F8",
+          "documented:F11",
+          "performance:S78e856b9"
+        ],
+        "net_when_asked": -113042.55
+      }
     }
   }
 }
