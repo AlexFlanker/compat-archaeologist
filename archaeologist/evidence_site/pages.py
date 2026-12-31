@@ -41,7 +41,7 @@ POLLER = """<script>
   }
   btn.addEventListener('click', function () {
     btn.disabled = true; out.textContent = 'Running on both engines...';
-    fetch('/api/challenge/' + encodeURIComponent(btn.dataset.probe), {method: 'POST'}).then(ok).then(function (j) { poll(j.job_id); }).catch(function (e) { fail(e.message); });
+    fetch('/api/challenge/' + encodeURIComponent(btn.dataset.probe), {method: 'POST', headers: {'X-Challenge-Request': '1'}}).then(ok).then(function (j) { poll(j.job_id); }).catch(function (e) { fail(e.message); });
   });
 })();
 </script>"""

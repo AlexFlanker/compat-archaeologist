@@ -243,22 +243,80 @@ def test_hostile_probe_id_cannot_escape_the_site(tmp_path, monkeypatch):
     assert 'href="findings/.._.._escape_x_y.html"' in (out / "planted.html").read_text()
 
 
-def test_challenge_endpoint_finds_a_sanitised_page(monkeypatch):
+@pytest.fixture
+def site():
+    """A live server on a free port with one finding page; yields (port, runner calls)."""
     from http.server import ThreadingHTTPServer
-    from urllib.parse import quote
-    from urllib.request import Request, urlopen
 
-    rendered = {pages.finding_path(HOSTILE): "<p>page</p>"}
-    server = ThreadingHTTPServer(("127.0.0.1", 0), serve.make_handler(rendered, serve.Challenges(), lambda probe_id: {"verdict": "equal"}))
+    calls = []
+    rendered = {pages.finding_path(HOSTILE): "<p>page</p>", "index.html": "<p>index</p>"}
+    server = ThreadingHTTPServer(("127.0.0.1", 0), serve.make_handler(rendered, serve.Challenges(), lambda probe_id: calls.append(probe_id) or {"verdict": "equal"}))
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     try:
-        url = f"http://127.0.0.1:{server.server_address[1]}/api/challenge/{quote(HOSTILE, safe='')}"
-        with urlopen(Request(url, method="POST"), timeout=5) as response:
-            assert response.status == 200 and json.loads(response.read())["job_id"]
+        yield server.server_address[1], calls
     finally:
         server.shutdown()
         server.server_close()
+
+
+def _request(port: int, path: str, method: str = "GET", headers: dict | None = None) -> tuple[int, bytes]:
+    from urllib.error import HTTPError
+    from urllib.request import Request, urlopen
+
+    request = Request(f"http://127.0.0.1:{port}/{path}", method=method, data=b"" if method == "POST" else None, headers=headers or {})
+    try:
+        with urlopen(request, timeout=5) as response:
+            return response.status, response.read()
+    except HTTPError as error:
+        return error.code, error.read()
+
+
+def _challenge_path() -> str:
+    from urllib.parse import quote
+
+    return f"api/challenge/{quote(HOSTILE, safe='')}"
+
+
+def test_challenge_endpoint_finds_a_sanitised_page(site):
+    port, calls = site
+    status, body = _request(port, _challenge_path(), "POST", {serve.CHALLENGE_HEADER: "1"})
+    assert status == 200 and json.loads(body)["job_id"]
+
+
+@pytest.mark.parametrize("host", ["127.0.0.1", "localhost", "LOCALHOST"])
+def test_site_answers_its_own_host_names(site, host):
+    port, calls = site
+    assert _request(port, "index.html", headers={"Host": f"{host}:{port}"})[0] == 200
+    origin = {"Origin": f"http://{host.lower()}:{port}"}
+    assert _request(port, _challenge_path(), "POST", {"Host": f"{host}:{port}", serve.CHALLENGE_HEADER: "1", **origin})[0] == 200
+
+
+@pytest.mark.parametrize("host", ["evil.example:{port}", "127.0.0.1:1", "localhost", "evil.example"])
+def test_foreign_host_is_refused_for_pages_and_challenges(site, host):
+    port, calls = site
+    header = {"Host": host.format(port=port)}
+    assert _request(port, "index.html", headers=header)[0] == 403
+    assert _request(port, _challenge_path(), "POST", {**header, serve.CHALLENGE_HEADER: "1"})[0] == 403
+    assert calls == []
+
+
+def test_challenge_without_the_site_header_is_refused(site):
+    port, calls = site
+    # What a cross-site form or no-cors fetch can send: no custom header, a plain text body.
+    assert _request(port, _challenge_path(), "POST", {"Content-Type": "text/plain"})[0] == 403
+    assert _request(port, _challenge_path(), "POST", {serve.CHALLENGE_HEADER: "yes"})[0] == 403
+    assert calls == []
+
+
+def test_challenge_from_a_foreign_origin_is_refused(site):
+    port, calls = site
+    status, _ = _request(port, _challenge_path(), "POST", {serve.CHALLENGE_HEADER: "1", "Origin": "http://evil.example"})
+    assert status == 403 and calls == []
+
+
+def test_live_page_sends_the_challenge_header():
+    assert f"'{serve.CHALLENGE_HEADER}': '1'" in pages.POLLER
 
 
 def _unseen_runs():

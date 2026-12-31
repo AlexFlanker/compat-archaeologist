@@ -18,6 +18,17 @@ from archaeologist.evidence_site.pages import finding_path
 from archaeologist.probe_runner import diff_probe
 
 CONTENT_TYPES = {".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8"}
+# The site's own page sends this header. A cross-site page cannot add it without a CORS preflight, which this server never answers.
+CHALLENGE_HEADER = "X-Challenge-Request"
+LOCAL_HOSTS = ("localhost", "127.0.0.1")
+
+
+def allowed_hosts(port: int) -> set[str]:
+    """Host header values for this server. Any other name (DNS rebinding) is refused."""
+    hosts = {f"{host}:{port}" for host in LOCAL_HOSTS}
+    if port == 80:
+        hosts.update(LOCAL_HOSTS)
+    return hosts
 
 
 def _load_probe(profile: str, probe_id: str) -> dict:
@@ -85,7 +96,16 @@ def make_handler(pages: dict[str, str], challenges: Challenges, runner: Callable
         def _json(self, code: int, payload: dict) -> None:
             self._send(code, json.dumps(payload, default=str), "application/json")
 
+        def _refused_host(self) -> bool:
+            hosts = allowed_hosts(self.server.server_address[1])
+            if (self.headers.get("Host") or "").lower() not in hosts:
+                self._send(403, "host not allowed", "text/plain")
+                return True
+            return False
+
         def do_GET(self) -> None:  # noqa: N802
+            if self._refused_host():
+                return
             path = unquote(self.path.split("?")[0]).lstrip("/")
             if path.startswith("api/challenge/"):
                 return self._json(200, challenges.status(path.rsplit("/", 1)[-1]))
@@ -95,6 +115,13 @@ def make_handler(pages: dict[str, str], challenges: Challenges, runner: Callable
             self._send(404, "not found", "text/plain")
 
         def do_POST(self) -> None:  # noqa: N802
+            if self._refused_host():
+                return
+            origin = self.headers.get("Origin")
+            if self.headers.get(CHALLENGE_HEADER) != "1" or (
+                origin is not None and origin.lower() not in {f"http://{host}" for host in allowed_hosts(self.server.server_address[1])}
+            ):
+                return self._json(403, {"error": "a Challenge must come from this site's own page"})
             path = unquote(self.path.split("?")[0]).lstrip("/")
             probe_id = path.removeprefix("api/challenge/")
             if not path.startswith("api/challenge/") or finding_path(probe_id) not in pages:
