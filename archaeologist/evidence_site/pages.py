@@ -136,8 +136,10 @@ def render_overview(ctx: dict) -> str:
     body = f"<h1>Compat Archaeologist: {_e(profile)}</h1><p>Each tile names the file it was read from. Pages: findings are listed below.</p>"
     body += '<div class="tiles">' + "".join(tiles) + "</div>" if tiles else _missing(f"out/{profile}/runs.json")
     if runs:
+        engine_only = ctx.get("engine_only") or {}
         rows = "".join(
-            f'<tr><td><a href="{_e(finding_path(p["probe_id"]))}">{_e(p["probe_id"])}</a></td><td>{_e(p["feature_id"])}</td><td class="v-{_e(p["verdict"])}">{_e(p["verdict"])}</td></tr>'
+            f'<tr><td><a href="{_e(finding_path(p["probe_id"]))}">{_e(p["probe_id"])}</a></td><td>{_e(p["feature_id"])}</td><td class="v-{_e(p["verdict"])}">{_e(p["verdict"])}'
+            f'{" (engine-level, not sent by this app)" if p["probe_id"] in engine_only else ""}</td></tr>'
             for p in runs["probes"]
         )
         body += f"<h2>Findings</h2><table><tr><th>Probe</th><th>Feature</th><th>Verdict</th></tr>{rows}</table>"
@@ -192,6 +194,14 @@ def render_finding(ctx: dict, probe_id: str, live: bool = False) -> str:
     else:
         text = _e(detail.get("message") or detail.get("reason"))
     body += f'<p id="difference">{text}</p>'
+    exposure = (ctx.get("engine_only") or {}).get(probe_id)
+    if exposure:
+        forms = ", ".join(f"<code>{_e(form)}</code>" for form in exposure.get("missing", []))
+        body += (
+            f'<p class="note">Engine-level finding: this app never sends the command at step <code>{_e(exposure.get("step"))}</code> '
+            f'(no recorded command of the same kind uses {forms}), and its own recorded {_e(exposure["feature"])} operations replayed equal. '
+            f'The cost model lists it but does not count it as a blocking gap (out/{_e(profile)}/tco.json).</p>'
+        )
     if live:
         body += f'<p><button id="challenge" data-probe="{_e(probe_id)}">Challenge: rerun on both engines</button> <span id="challenge-status"></span></p>'
     else:

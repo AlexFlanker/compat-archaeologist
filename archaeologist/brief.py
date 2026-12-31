@@ -179,6 +179,12 @@ def top_risks(tco: dict, ledger: dict, cutover: dict | None, limit: int = 5) -> 
     return ranked[:limit]
 
 
+def carried_note(subq: dict | None) -> str:
+    """A SubQ answer kept from an earlier run (not re-asked) says so wherever it is printed."""
+    carried = (subq or {}).get("carried_from")
+    return f" ({carried['label']})" if carried else ""
+
+
 def probability(value: float) -> str:
     """Small probabilities read as '<0.001' rather than a misleading '0.00'."""
     if value < 0.001:
@@ -195,7 +201,7 @@ def confidence_label(name: str, info: dict, self_check: dict | None, subq: dict)
     level = "High" if clean_self_check else "Medium"
     reason = "measured; self-check clean" if clean_self_check else "measured; self-check not run"
     if subq.get("available"):
-        reason += f"; SubQ P(net-positive) {probability(subq['probabilities'][name])}"
+        reason += f"; SubQ P(net-positive) {probability(subq['probabilities'][name])}{carried_note(subq)}"
     return f"{level} ({reason})"
 
 

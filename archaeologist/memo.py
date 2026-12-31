@@ -59,7 +59,7 @@ def _confidence(record: dict) -> str:
     return f"{record['confidence']:.2f}" if record["confidence"] is not None else "unknown"
 
 
-def _ferretdb_cell(feature: str, runs: dict, documented: dict | None = None) -> str:
+def _ferretdb_cell(feature: str, runs: dict, documented: dict | None = None, engine_only: set[str] | None = None) -> str:
     info = runs["features"].get(feature)
     if documented and feature in documented:
         entry = documented[feature]
@@ -76,6 +76,8 @@ def _ferretdb_cell(feature: str, runs: dict, documented: dict | None = None) -> 
         label += f"<br>{replay['equal']}/{replay['replayed']} replayed ops equal"
     if any(probe.get("detail", {}).get("silent") for probe in runs["probes"] if probe["feature_id"] == feature):
         label += "<br>**Silent: no error raised**"
+    if feature in (engine_only or set()):
+        label += "<br>Engine-level: this app never sends the form that differs, so not blocking"
     return label
 
 
@@ -90,7 +92,8 @@ def _docdb_cell(feature: str, docdb: dict) -> str:
     return "⚪ Not covered in our review"
 
 
-def _probe_findings(runs: dict) -> list[str]:
+def _probe_findings(runs: dict, engine_only: dict | None = None) -> list[str]:
+    exposures = {pid: entry for gap in (engine_only or {}).values() for pid, entry in gap["app_exposure"]["probes"].items()}
     lines = []
     for probe in runs["probes"]:
         verdict = probe["verdict"]
@@ -106,7 +109,25 @@ def _probe_findings(runs: dict) -> list[str]:
             )
         elif detail.get("message"):
             heading += f" Step `{detail.get('at_step')}` failed with code {detail.get('code')}: \"{str(detail['message'])[:170]}\"."
+        exposure = exposures.get(probe["probe_id"])
+        if exposure and exposure.get("step"):
+            heading += f" Engine-level: the app never sends the command at step `{exposure['step']}`."
         lines.append(heading)
+    return lines
+
+
+def _engine_only_lines(engine_only: dict, app: str) -> list[str]:
+    """A difference only a probe triggers: real for the engine, not a gap for this app (archaeologist/exposure.py)."""
+    lines = []
+    for feature, gap in engine_only.items():
+        probes = gap["app_exposure"]["probes"]
+        forms = sorted({token for entry in probes.values() for token in entry.get("missing", [])})
+        replay = gap["replay"]
+        lines.append(
+            f"- **{feature} ({gap['name']}) is an engine-level finding {app} does not trigger.** All {len(probes)} failing probe(s) diverged on a command "
+            f"that no recorded {app} command of the same kind matches (it uses {', '.join(f'`{form}`' for form in forms)}), and {app}'s own "
+            f"{replay['replayed']} recorded {feature} operations replayed equal. It is listed here but not counted as a blocking gap, and no rewrite is charged."
+        )
     return lines
 
 
@@ -306,7 +327,7 @@ def _questions_section(questions: dict | None, cutover: dict | None) -> list[str
     return lines
 
 
-def _brief(profile, ledger, runs, self_check, tco, cutover, drill, explain, measured_bytes, upgrade, questions=None, scoreboard=None, edge=None) -> list[str]:
+def _brief(profile, ledger, runs, self_check, tco, cutover, drill, explain, measured_bytes, upgrade, questions=None, scoreboard=None, edge=None, note=None) -> list[str]:
     assumptions = tco["assumptions"]
     app = APP_NAME.get(profile, profile)
     targets = tco["targets"]
@@ -315,6 +336,7 @@ def _brief(profile, ledger, runs, self_check, tco, cutover, drill, explain, meas
         "",
         "*One-page brief for the CTO or VP Engineering. The evidence and method follow in the appendix.*",
         "",
+        *([f"> {note}", ""] if note else []),
         _headline(profile, tco),
         "",
         *_reversal_lines(tco.get("reversal")),
@@ -479,7 +501,7 @@ def _reversal_lines(walk: dict | None) -> list[str]:
         lines.append(f"| {index} | {step['step']} ({step['evidence']}) | {change} | {_money(step['net'])} | {decision} |")
     subq = walk.get("subq") or {}
     if subq.get("on_paper") is not None and subq.get("with_evidence") is not None:
-        lines += ["", f"SubQ Snap, asked the same question: P(net-positive) **{brief.probability(subq['on_paper'])}** with only the paper facts, **{brief.probability(subq['with_evidence'])}** with the evidence."]
+        lines += ["", f"SubQ Snap, asked the same question: P(net-positive) **{brief.probability(subq['on_paper'])}** with only the paper facts, **{brief.probability(subq['with_evidence'])}** with the evidence{brief.carried_note(subq)}."]
     if not walk["flipped_at"]:
         lines += ["", "No finding blocked this app, so the evidence confirmed the paper case."]
     return lines + [""]
@@ -548,22 +570,26 @@ def write(
     mutation_is_stale: bool = False,
     provenance: dict | None = None,
     strategy_notes: list[str] | None = None,
+    note: str | None = None,
 ) -> str:
+    """`note` is printed under the title, for example when the memo was re-rendered from an earlier run's files."""
     app = APP_NAME.get(profile, profile)
     ferretdb, documentdb = tco["targets"][FERRETDB], tco["targets"][DOCUMENTDB]
     engines = runs["engines"]
     subq = tco["subq"]
-    lines = _brief(profile, ledger, runs, self_check, tco, cutover, drill, explain, measured_bytes, upgrade, questions, scoreboard, edge)
+    lines = _brief(profile, ledger, runs, self_check, tco, cutover, drill, explain, measured_bytes, upgrade, questions, scoreboard, edge, note)
+    engine_only = {gap["feature"]: gap for gap in ferretdb["gaps"] if gap.get("engine_only")}
 
     lines += ["## Decision detail", "", "| Target | Evidence | Blocking gaps | Net over 12 months (base) | Decision | SubQ Snap: P(net-positive) |", "|---|---|---|---|---|---|"]
     for name, info in tco["targets"].items():
-        probability = brief.probability(subq['probabilities'][name]) if subq.get("available") else f"unavailable ({subq.get('reason')})"
+        probability = brief.probability(subq['probabilities'][name]) + brief.carried_note(subq) if subq.get("available") else f"unavailable ({subq.get('reason')})"
         lines.append(
             f"| {name} | {info['evidence']} | {sum(1 for gap in info['gaps'] if gap['blocking'])} | {_money(info['economics']['net']['base'])} | {info['decision_text']} | {probability} |"
         )
     lines += [
         "",
-        f"The decision comes from measured gaps, list prices and stated assumptions. The SubQ probability is a separate second opinion on the same facts{', from ' + subq['model'] if subq.get('available') else ''}.",
+        f"The decision comes from measured gaps, list prices and stated assumptions. The SubQ probability is a separate second opinion on the same facts{', from ' + subq['model'] if subq.get('available') else ''}."
+        + (f" {subq['carried_from']['detail']}" if subq.get("carried_from") else ""),
         "",
         f"Tested: MongoDB {engines['source']['reported_version']} and FerretDB {engines['target'].get('ferretdb_version')} (which reports itself as MongoDB {engines['target']['reported_version']}). "
         "This app and its data are fictional and synthetic.",
@@ -575,10 +601,10 @@ def write(
     ]
     for item in ledger["items"]:
         lines.append(
-            f"| {item['id']} | {item['feature']} | {_source_summary(item)} | {item['status']} | {_confidence(item)} | {_ferretdb_cell(item['id'], runs, ferretdb_documented)} | {_docdb_cell(item['id'], docdb)} |"
+            f"| {item['id']} | {item['feature']} | {_source_summary(item)} | {item['status']} | {_confidence(item)} | {_ferretdb_cell(item['id'], runs, ferretdb_documented, set(engine_only))} | {_docdb_cell(item['id'], docdb)} |"
         )
 
-    findings = _probe_findings(runs)
+    findings = _probe_findings(runs, engine_only)
     rejections = runs.get("schema_rejections", [])
     lines += ["", "## What differed on FerretDB", ""]
     if findings or rejections:
@@ -589,6 +615,7 @@ def write(
             if shape["different"]:
                 kinds = ", ".join(f"{count} × {kind}" for kind, count in shape["difference_kinds"].items())
                 lines.append(f"- **Replay `{shape['shape_id']}`** ({', '.join(shape['features'])}, {shape['collection']}): {shape['different']} of {shape['replayed']} replayed operations differed ({kinds}).")
+        lines += _engine_only_lines(engine_only, app)
     else:
         lines.append("Nothing. Every probe and replayed operation matched.")
     if profile == "shoplog":

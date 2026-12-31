@@ -28,6 +28,13 @@ def load_context(profile: str) -> dict:
     versions = {path.stem: json.loads(path.read_text()) for path in sorted((ROOT / "strategy").glob("v*.json"))}
     held_out = _json(out / "heldout.json")
     probe_list = _json(ROOT / "probes" / f"{profile}.json") or []
+    tco = _json(out / "tco.json") or {}
+    ferretdb_gaps = ((tco.get("targets") or {}).get("FerretDB") or {}).get("gaps") or []
+    engine_only = {
+        probe_id: {"feature": gap["feature"], **entry}
+        for gap in ferretdb_gaps if gap.get("engine_only")
+        for probe_id, entry in gap["app_exposure"]["probes"].items()
+    }
     return {
         "profile": profile,
         "runs": _json(out / "runs.json"),
@@ -40,6 +47,7 @@ def load_context(profile: str) -> dict:
         "roster": _json(ROOT / "strategy" / "roster.json"),
         "strategy_versions": versions,
         "catalog": _json(ROOT / "mutants" / "catalog.json") or [],
+        "engine_only": engine_only,
     }
 
 

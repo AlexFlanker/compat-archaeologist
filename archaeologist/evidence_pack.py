@@ -85,6 +85,8 @@ def build(profile: str) -> dict:
                 text += " Conflicts: " + "; ".join(item["conflict"] for item in gap["evidence"])
             if gap["kind"] == "performance":
                 text += " " + "; ".join(f"p95 MongoDB {item['source_p95_ms']} ms vs FerretDB {item['target_p95_ms']} ms" for item in gap["evidence"])
+            if gap.get("engine_only"):
+                text += " Engine-level finding: every failing probe diverged on a command this app never sends, and the app's own recorded operations for it replayed equal, so it is not blocking and no rewrite is charged."
             add(f"gap:{target}:{gap['feature']}", text)
 
     walk = tco.get("reversal") or {}
@@ -94,10 +96,11 @@ def build(profile: str) -> dict:
         add(f"step:{index}", f"Reversal step {index} ({walk.get('target')}): {step['step']}. {step['evidence']}. {change}running net {_money(step['net'])}, decision {step['decision']}.{flip}")
 
     subq = tco.get("subq") or {}
+    carried = f" {subq['carried_from']['detail']}" if subq.get("carried_from") else ""
     for target, probability in (subq.get("probabilities") or {}).items():
-        add(f"subq:{target}", f"SubQ Snap ({subq.get('model')}) P(migration to {target} is net-positive in 12 months) = {probability:.6f}.")
+        add(f"subq:{target}", f"SubQ Snap ({subq.get('model')}) P(migration to {target} is net-positive in 12 months) = {probability:.6f}.{carried}")
     if (walk.get("subq") or {}).get("on_paper") is not None:
-        add("subq:on_paper", f"SubQ asked with paper facts only: P(net-positive) = {walk['subq']['on_paper']:.6f}; with the evidence: {walk['subq'].get('with_evidence')}.")
+        add("subq:on_paper", f"SubQ asked with paper facts only: P(net-positive) = {walk['subq']['on_paper']:.6f}; with the evidence: {walk['subq'].get('with_evidence')}.{carried}")
 
     for probe in runs.get("probes", []):
         add(f"probe:{probe['probe_id']}", _probe_text(probe))

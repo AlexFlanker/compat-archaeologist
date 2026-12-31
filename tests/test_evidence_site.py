@@ -365,3 +365,23 @@ def test_planted_and_strategy_pages_call_the_four_a_validation_set():
     overview = pages.render_overview(ctx)
     assert "validation 0/0 (chose the strategy, so not blind)" in overview and "held-out 0/0" not in overview
 
+
+def test_engine_only_finding_is_marked_on_its_page_and_the_overview():
+    ctx = _hostile_ctx()
+    ctx["engine_only"] = {HOSTILE: {"feature": "F1", "status": "not_sent_by_app", "step": "two ids", "missing": ["$[<identifier>] x2 in one update"]}}
+    page = pages.render_finding(ctx, HOSTILE)
+    assert "Engine-level finding: this app never sends the command at step <code>two ids</code>" in page
+    assert "<code>$[&lt;identifier&gt;] x2 in one update</code>" in page and "does not count it as a blocking gap" in page
+    assert "(engine-level, not sent by this app)" in pages.render_overview(ctx)
+    del ctx["engine_only"]
+    assert "Engine-level" not in pages.render_finding(ctx, HOSTILE)
+
+
+def test_load_context_reads_engine_only_probes_from_the_cost_model(tmp_path, monkeypatch):
+    monkeypatch.setattr(build, "ROOT", tmp_path)
+    monkeypatch.setattr(build, "OUT_DIR", tmp_path / "out")
+    (tmp_path / "out" / "p").mkdir(parents=True)
+    exposure = {"engine_only": True, "probes": {"F3.a": {"status": "not_sent_by_app", "step": "s", "missing": ["x"]}}}
+    gaps = [{"feature": "F3", "engine_only": True, "app_exposure": exposure}, {"feature": "F4", "engine_only": False, "app_exposure": {"probes": {"F4.a": {}}}}]
+    (tmp_path / "out" / "p" / "tco.json").write_text(json.dumps({"targets": {"FerretDB": {"gaps": gaps}}}))
+    assert build.load_context("p")["engine_only"] == {"F3.a": {"feature": "F3", "status": "not_sent_by_app", "step": "s", "missing": ["x"]}}

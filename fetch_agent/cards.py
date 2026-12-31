@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 
+from archaeologist.brief import carried_note
 from archaeologist.brief import probability as format_probability
 
 REPO_URL = "https://github.com/AlexFlanker/compat-archaeologist"
@@ -44,7 +45,7 @@ def decision_card(profile: str, tco: dict, ledger: dict, scoreboard: dict | None
         rows.append({"label": f"{name} ({info['evidence']})", "value": f"{info['decision_text']}. Net 12 months: {_money(info['economics']['net']['base'])}. Blocking gaps: {blocking}."})
     subq = tco.get("subq", {})
     if subq.get("available"):
-        rows.append({"label": "SubQ Snap: P(net-positive)", "value": ", ".join(f"{name} {format_probability(probability)}" for name, probability in subq["probabilities"].items())})
+        rows.append({"label": "SubQ Snap: P(net-positive)", "value": ", ".join(f"{name} {format_probability(probability)}" for name, probability in subq["probabilities"].items()) + carried_note(subq)})
     walk = tco.get("reversal")
     if walk:
         first, last = walk["steps"][0], walk["steps"][-1]
@@ -224,7 +225,7 @@ def reversal_card(profile: str, tco: dict) -> tuple[str, dict]:
     subq = walk.get("subq") or {}
     if subq.get("on_paper") is not None and subq.get("with_evidence") is not None:
         children += [{"type": "divider"}, {"type": "heading", "value": "Same question to SubQ, twice", "level": 3},
-                     {"type": "text", "value": f"Paper facts only: P(net-positive) {format_probability(subq['on_paper'])}. With our evidence: {format_probability(subq['with_evidence'])}. SubQ is only as good as its facts; this is the evidence that changed its answer.", "style": "body"}]
+                     {"type": "text", "value": f"Paper facts only: P(net-positive) {format_probability(subq['on_paper'])}. With our evidence: {format_probability(subq['with_evidence'])}{carried_note(subq)}. SubQ is only as good as its facts; this is the evidence that changed its answer.", "style": "body"}]
     children += [{"type": "divider"}, _back_button(profile)]
     first, last = walk["steps"][0], walk["steps"][-1]
     subtitle = f"{walk['target']}: {_money(first['net'])} ({first['decision']}) on paper → {_money(last['net'])} ({last['decision']}) with evidence"

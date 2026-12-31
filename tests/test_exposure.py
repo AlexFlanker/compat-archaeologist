@@ -158,3 +158,39 @@ def test_engine_only_gap_carries_no_rewrite_or_incident_cost(tmp_path, monkeypat
     f3 = next(gap for gap in with_check["gaps"] if gap["feature"] == "F3")
     assert f3["estimate"] is None and f3["blocking"] is False
     assert all(gap["estimate"] for gap in with_check["gaps"] if gap["blocking"])
+
+
+# ---------- how the memo shows it ----------
+
+def _engine_only_gap():
+    gaps = tco.observed_gaps(_runs(), LEDGER, tco.load_assumptions(), PROBES, WORKLOAD)
+    return {gap["feature"]: gap for gap in gaps if gap.get("engine_only")}
+
+
+def test_memo_presents_an_engine_only_finding_as_not_blocking():
+    from archaeologist import memo
+
+    engine_only = _engine_only_gap()
+    assert list(engine_only) == ["F3"]
+    (line,) = memo._engine_only_lines(engine_only, "ShopLog")
+    assert line.startswith("- **F3 (feature F3) is an engine-level finding ShopLog does not trigger.**")
+    assert "`$[<identifier>] x2 in one update`" in line and "56 recorded F3 operations replayed equal" in line
+    assert "not counted as a blocking gap, and no rewrite is charged" in line
+    runs = _runs()
+    runs["features"]["F3"]["probes"] = [{"verdict": "result_diff"}]
+    assert "Engine-level: this app never sends the form that differs" in memo._ferretdb_cell("F3", runs, None, set(engine_only))
+    assert "Engine-level" not in memo._ferretdb_cell("F3", runs, None, set())
+    findings = memo._probe_findings(runs, engine_only)
+    assert any("F3.two" in line and "never sends the command at step `two identifiers`" in line for line in findings)
+    assert not any("F4.abort" in line and "Engine-level" in line for line in findings)
+
+
+def test_a_carried_subq_answer_is_labelled_wherever_it_is_printed():
+    from archaeologist import brief
+
+    subq = {"available": True, "model": "m", "probabilities": {"FerretDB": 0.0001},
+            "carried_from": {"label": "answer from run R, not re-asked", "detail": "Asked in run R."}}
+    assert brief.carried_note(subq) == " (answer from run R, not re-asked)"
+    assert brief.carried_note({"available": True}) == "" and brief.carried_note(None) == ""
+    info = {"evidence": "OBSERVED"}
+    assert brief.confidence_label("FerretDB", info, None, subq).endswith("SubQ P(net-positive) <0.001 (answer from run R, not re-asked))")
