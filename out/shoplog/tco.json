@@ -122,6 +122,104 @@
       "evidence": "OBSERVED",
       "gaps": [
         {
+          "key": "behavior:F3",
+          "feature": "F3",
+          "name": "arrayFilters / positional $[<id>] updates",
+          "kind": "silent",
+          "verdict": "result_diff",
+          "confidence": 0.97,
+          "blocking": false,
+          "evidence": [
+            {
+              "probe_id": "F3.arrayfilters-refund-reviewed",
+              "verdict": "result_diff",
+              "title": "filtered positional refund and all-positional review",
+              "detail": {
+                "silent": true,
+                "at_step": "read back only A changed",
+                "difference": {
+                  "path": "$.docs[0].items[0].reviewed_by",
+                  "source": "early-review",
+                  "target": ""
+                }
+              }
+            },
+            {
+              "probe_id": "F3.arrayfilters-two-ids-allpos",
+              "verdict": "result_diff",
+              "title": "filtered positional with two identifiers and all-positional review",
+              "detail": {
+                "silent": true,
+                "at_step": "read back only line 1 changed",
+                "difference": {
+                  "path": "$.docs[0].items[0].reviewed_by",
+                  "source": "checked",
+                  "target": ""
+                }
+              }
+            },
+            {
+              "probe_id": "F3.arrayfilters-pos-updates",
+              "verdict": "result_diff",
+              "title": "filtered positional and all-positional item updates",
+              "detail": {
+                "silent": true,
+                "at_step": "read back only line 1 changed",
+                "difference": {
+                  "path": "$.docs[0].items[0].reviewed_by",
+                  "source": "qa-bot",
+                  "target": ""
+                }
+              }
+            }
+          ],
+          "replay": {
+            "replayed": 56,
+            "equal": 56,
+            "different": 0,
+            "errors": 0
+          },
+          "schema_rejections": [],
+          "engine_only": true,
+          "app_exposure": {
+            "engine_only": true,
+            "replay": {
+              "replayed": 56,
+              "equal": 56,
+              "different": 0,
+              "errors": 0
+            },
+            "probes": {
+              "F3.arrayfilters-refund-reviewed": {
+                "status": "not_sent_by_app",
+                "step": "two identifiers only line A",
+                "kind": "update",
+                "missing": [
+                  "$[<identifier>] x2 in one update"
+                ]
+              },
+              "F3.arrayfilters-two-ids-allpos": {
+                "status": "not_sent_by_app",
+                "step": "two identifiers same element",
+                "kind": "update",
+                "missing": [
+                  "$[<identifier>] x2 in one update",
+                  "$lt"
+                ]
+              },
+              "F3.arrayfilters-pos-updates": {
+                "status": "not_sent_by_app",
+                "step": "two-identifier filtered update line 1",
+                "kind": "update",
+                "missing": [
+                  "$[<identifier>] x2 in one update"
+                ]
+              }
+            }
+          },
+          "estimate": null
+        },
+        {
           "key": "behavior:F4",
           "feature": "F4",
           "name": "Multi-document transactions",
@@ -176,6 +274,30 @@
             "errors": 0
           },
           "schema_rejections": [],
+          "engine_only": false,
+          "app_exposure": {
+            "engine_only": false,
+            "replay": {
+              "replayed": 0,
+              "equal": 0,
+              "different": 0,
+              "errors": 0
+            },
+            "probes": {
+              "F4.txn-abort-rollback": {
+                "status": "unknown",
+                "reason": "uses transactions, change streams or TTL waits, which the query log cannot match one command at a time"
+              },
+              "F4.txn-commit-atomic": {
+                "status": "unknown",
+                "reason": "uses transactions, change streams or TTL waits, which the query log cannot match one command at a time"
+              },
+              "F4.txn-isolation-uncommitted": {
+                "status": "unknown",
+                "reason": "uses transactions, change streams or TTL waits, which the query log cannot match one command at a time"
+              }
+            }
+          },
           "estimate": {
             "approach": "Replace the multi-document transaction in shoplog/checkout.py:57 with an application saga: idempotent pending-order insert, conditional inventory decrements, then finalize/cancel with compensating rollbacks plus a background reconciler and repair for partial stocks/orders.",
             "hours_base": 160,
@@ -230,6 +352,30 @@
             "errors": 0
           },
           "schema_rejections": [],
+          "engine_only": false,
+          "app_exposure": {
+            "engine_only": false,
+            "replay": {
+              "replayed": 0,
+              "equal": 0,
+              "different": 0,
+              "errors": 0
+            },
+            "probes": {
+              "F5.cs-filter-update-replace": {
+                "status": "unknown",
+                "reason": "uses transactions, change streams or TTL waits, which the query log cannot match one command at a time"
+              },
+              "F5.cs-fulldocument-lookup": {
+                "status": "unknown",
+                "reason": "uses transactions, change streams or TTL waits, which the query log cannot match one command at a time"
+              },
+              "F5.cs-event-per-change": {
+                "status": "unknown",
+                "reason": "uses transactions, change streams or TTL waits, which the query log cannot match one command at a time"
+              }
+            }
+          },
           "estimate": {
             "approach": "Replace the $changeStream watcher in shoplog/inventory_sync.py with indexed polling on updatedAt/_id plus a persisted checkpoint and idempotent apply, adding tombstones/indexes to cover filtered update/replace and fullDocument lookup. Add catch-up/backfill verification and lag/duplicate testing before rollout.",
             "hours_base": 80,
@@ -299,6 +445,28 @@
               "error": "Error in specification { \"unique\" : true, \"name\" : \"email_ci_unique\", \"key\" : { \"email\" : 1 }, \"collation\" : { \"locale\" : \"en\", \"strength\" : 2 } } :: caused by :: createIndex.collation is not implemented yet, full error: {'ok': 0.0, 'errmsg': 'Error in specification { \"unique\" : true, \"name\" : \"emai"
             }
           ],
+          "engine_only": false,
+          "app_exposure": {
+            "engine_only": false,
+            "replay": {
+              "replayed": 40,
+              "equal": 23,
+              "different": 17,
+              "errors": 0
+            },
+            "probes": {
+              "F6.ci-lookup": {
+                "status": "sent_by_app"
+              },
+              "F6.ci-unique": {
+                "status": "unknown",
+                "reason": "no command in the probe has a recorded counterpart of the same kind"
+              },
+              "F6.ci-gating": {
+                "status": "sent_by_app"
+              }
+            }
+          },
           "estimate": {
             "approach": "Replace collation-based matching/uniqueness with a normalized lowercase email field with a standard unique index and update all lookups/writes to use it. Backfill and de-duplicate existing customers with conflicting case variants, then verify case-insensitive signup/login paths.",
             "hours_base": 48.0,
@@ -365,6 +533,27 @@
             "errors": 0
           },
           "schema_rejections": [],
+          "engine_only": false,
+          "app_exposure": {
+            "engine_only": false,
+            "replay": {
+              "replayed": 0,
+              "equal": 0,
+              "different": 0,
+              "errors": 0
+            },
+            "probes": {
+              "F8.orders-required-fields": {
+                "status": "sent_by_app"
+              },
+              "F8.orders-enum-total": {
+                "status": "sent_by_app"
+              },
+              "F8.orders-types-update": {
+                "status": "sent_by_app"
+              }
+            }
+          },
           "estimate": {
             "approach": "Replace DB-level $jsonSchema enforcement with a shared application validator for orders inserts/updates covering required fields, enum/minimum and bsonTypes. Audit and repair any invalid orders already written to FerretDB and add regression tests verifying rejections without relying on error 121.",
             "hours_base": 28.0,
@@ -390,8 +579,8 @@
                 "$unwind",
                 "$facet"
               ],
-              "source_p95_ms": 8.07,
-              "target_p95_ms": 4225.34,
+              "source_p95_ms": 7.02,
+              "target_p95_ms": 4076.61,
               "samples": 7
             }
           ],
@@ -461,7 +650,7 @@
             "migration_hours": 40,
             "rewrite_hours": 504.0,
             "one_time_cost": 65280.0,
-            "residual_risk_cost": 29250.000000000004,
+            "residual_risk_cost": 29250.0,
             "infra_savings": 7227.45,
             "lines": {
               "infrastructure": 11517.7,
@@ -480,7 +669,7 @@
             "migration_hours": 80,
             "rewrite_hours": 878.0,
             "one_time_cost": 114960.0,
-            "residual_risk_cost": 97500.00000000001,
+            "residual_risk_cost": 97500.0,
             "infra_savings": 1468.6,
             "lines": {
               "infrastructure": 11517.7,
@@ -714,8 +903,23 @@
     "available": true,
     "model": "subq-snap-1.1",
     "probabilities": {
-      "FerretDB": 9.573782153893262e-05,
-      "AWS DocumentDB": 0.0002132709341822192
+      "FerretDB": 0.0001834136201068759,
+      "AWS DocumentDB": 0.00035985204158350825
+    },
+    "carried_from": {
+      "run_id": "20261109T124841Z",
+      "label": "run 20261109T124841Z's answer, not re-asked",
+      "detail": "These SubQ answers are from run 20261109T124841Z and were not re-asked after the cost model changed: they were given when F3 still counted as blocking (7 blocking gaps on FerretDB, 12-month net -$113,043); the cost model now shows 6 and -$98,823.",
+      "blocking_when_asked": [
+        "behavior:F3",
+        "behavior:F4",
+        "behavior:F5",
+        "behavior:F6",
+        "behavior:F8",
+        "documented:F11",
+        "performance:S78e856b9"
+      ],
+      "net_when_asked": -113042.55
     }
   },
   "reversal": {
@@ -730,6 +934,7 @@
       },
       {
         "step": "Transactions don't roll back (checkout)",
+        "gap_key": "behavior:F4",
         "evidence": "silent \u00b7 rewrite 160 h (Muse, inferred)",
         "change": -26700.0,
         "net": -6576.1,
@@ -737,6 +942,7 @@
       },
       {
         "step": "Case-insensitive email index refused (logins)",
+        "gap_key": "behavior:F6",
         "evidence": "silent \u00b7 rewrite 48 h (Muse, inferred)",
         "change": -13260.0,
         "net": -19836.1,
@@ -744,6 +950,7 @@
       },
       {
         "step": "Schema validator silently ignored (orders)",
+        "gap_key": "behavior:F8",
         "evidence": "silent \u00b7 rewrite 28 h (Muse, inferred)",
         "change": -10860.0,
         "net": -30696.1,
@@ -751,6 +958,7 @@
       },
       {
         "step": "Change streams unsupported (inventory sync)",
+        "gap_key": "behavior:F5",
         "evidence": "loud \u00b7 rewrite 80 h (Muse, inferred)",
         "change": -11100.0,
         "net": -41796.1,
@@ -758,6 +966,7 @@
       },
       {
         "step": "Reporting on orders far slower",
+        "gap_key": "performance:S78e856b9",
         "evidence": "performance \u00b7 rewrite 48 h (Muse, inferred)",
         "change": -15268.85,
         "net": -57064.95,
@@ -765,6 +974,7 @@
       },
       {
         "step": "No Atlas Search (storefront search)",
+        "gap_key": "documented:F11",
         "evidence": "documented conflict \u00b7 rewrite 140 h (Muse, inferred)",
         "change": -30237.6,
         "net": -87302.55,
@@ -783,8 +993,23 @@
     "final_net": -98822.55,
     "subq": {
       "on_paper": 0.9992198944091797,
-      "with_evidence": 9.573782153893262e-05,
-      "model": "subq-snap-1.1"
+      "with_evidence": 0.0001834136201068759,
+      "model": "subq-snap-1.1",
+      "carried_from": {
+        "run_id": "20261109T124841Z",
+        "label": "run 20261109T124841Z's answer, not re-asked",
+        "detail": "These SubQ answers are from run 20261109T124841Z and were not re-asked after the cost model changed: they were given when F3 still counted as blocking (7 blocking gaps on FerretDB, 12-month net -$113,043); the cost model now shows 6 and -$98,823.",
+        "blocking_when_asked": [
+          "behavior:F3",
+          "behavior:F4",
+          "behavior:F5",
+          "behavior:F6",
+          "behavior:F8",
+          "documented:F11",
+          "performance:S78e856b9"
+        ],
+        "net_when_asked": -113042.55
+      }
     }
   }
 }

@@ -13,7 +13,7 @@ FEATURE_NAMES = {key: value["name"] for key, value in FEATURES.items()}
 IMPACT = {
     "F1": "Reporting aggregations ($lookup sub-pipelines, $facet) behave differently or slow down",
     "F2": "Running totals and window functions in account pages",
-    "F3": "Line-item refunds update the wrong elements",
+    "F3": "A filtered positional update with several arrayFilters identifiers in one $set may apply only part of it, with the write still reported as modified",
     "F4": "Checkout isn't atomic: stock can be reserved without an order, and a rollback does nothing",
     "F5": "Event-driven inventory sync stops: change streams aren't available",
     "F6": "Logins and email uniqueness stop ignoring case: duplicate accounts, failed sign-ins",
@@ -179,6 +179,12 @@ def top_risks(tco: dict, ledger: dict, cutover: dict | None, limit: int = 5) -> 
     return ranked[:limit]
 
 
+def carried_note(subq: dict | None) -> str:
+    """A SubQ answer kept from an earlier run (not re-asked) says so wherever it is printed."""
+    carried = (subq or {}).get("carried_from")
+    return f" ({carried['label']})" if carried else ""
+
+
 def probability(value: float) -> str:
     """Small probabilities read as '<0.001' rather than a misleading '0.00'."""
     if value < 0.001:
@@ -195,7 +201,7 @@ def confidence_label(name: str, info: dict, self_check: dict | None, subq: dict)
     level = "High" if clean_self_check else "Medium"
     reason = "measured; self-check clean" if clean_self_check else "measured; self-check not run"
     if subq.get("available"):
-        reason += f"; SubQ P(net-positive) {probability(subq['probabilities'][name])}"
+        reason += f"; SubQ P(net-positive) {probability(subq['probabilities'][name])}{carried_note(subq)}"
     return f"{level} ({reason})"
 
 
