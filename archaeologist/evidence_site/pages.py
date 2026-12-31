@@ -7,9 +7,17 @@ import json
 import re
 from html import escape
 
+from archaeologist.mutants import split_label
+
 BAD_VERDICTS = {"result_diff", "error", "unsupported", "timeout"}
 UNSAFE_IN_FILE_NAME = re.compile(r"[^A-Za-z0-9._:-]")
 COPIED_MEASURES = ("train_catch", "heldout_catch", "false_flips_max", "invalid_probes", "probes")
+# The roster keeps its stored key names; readers see the validation set called by its name.
+COLUMN_LABELS = {"heldout_catch": "validation_catch"}
+VALIDATION_NOTE = (
+    "The four validation mutants (stored with split \"heldout\") never entered a model prompt, but their catch count "
+    "chose between probe strategy versions, so it is not a blind test."
+)
 NAV = [("index.html", "Overview"), ("querylog.html", "Query log"), ("planted.html", "Planted gaps"), ("strategy.html", "Strategy")]
 
 POLLER = """<script>
@@ -117,7 +125,7 @@ def render_overview(ctx: dict) -> str:
             tiles.append(_tile(_unseen_title(ctx.get("provenance")), _e(unseen.get("replayed", "")), f"out/{profile}/runs.json replay.reads.unseen_only", f"{unseen.get('equal', 0)} equal, {unseen.get('different', 0)} different, {unseen.get('errors', 0)} errors"))
     if mutation:
         s = mutation["summary"]
-        tiles.append(_tile("Planted gaps caught", f"{s['caught']} of {s['planted']}", f"out/{profile}/mutation_test.json", f"train {s['train']['caught']}/{s['train']['planted']}, held-out {s['heldout']['caught']}/{s['heldout']['planted']}, false flips (max) {s['false_flips_max']}"))
+        tiles.append(_tile("Planted gaps caught", f"{s['caught']} of {s['planted']}", f"out/{profile}/mutation_test.json", f"train {s['train']['caught']}/{s['train']['planted']}, validation {s['heldout']['caught']}/{s['heldout']['planted']} (chose the strategy, so not blind), false flips (max) {s['false_flips_max']}"))
     if roster:
         tiles.append(_tile("Active strategy", _e(roster.get("active")), "strategy/roster.json", f"{len(roster.get('history', []))} recorded decisions"))
     if ctx.get("heldout"):
@@ -214,7 +222,10 @@ def render_finding(ctx: dict, probe_id: str, live: bool = False) -> str:
 
 def render_planted(ctx: dict) -> str:
     profile, mutation = ctx["profile"], ctx["mutation"]
-    body = "<h1>Planted gaps</h1><p>Known incompatibilities injected in front of MongoDB, and whether the probes noticed.</p>"
+    body = f"<h1>Planted gaps</h1><p>Known incompatibilities injected in front of MongoDB, and whether the probes noticed. {_e(VALIDATION_NOTE)}</p>"
+    notes = (ctx.get("roster") or {}).get("notes") or []
+    if notes:
+        body += "<ul>" + "".join(f"<li>{_e(note)}</li>" for note in notes) + "</ul>"
     if not mutation:
         return _page("Planted gaps", body + _missing(f"out/{profile}/mutation_test.json"))
     s, zero = mutation["summary"], mutation.get("zero_mutation") or {}
@@ -224,7 +235,7 @@ def render_planted(ctx: dict) -> str:
     for m in mutation["mutants"]:
         state = "missed" if not m["caught"] else "flaky" if m["flaky"] else "caught"
         who = ", ".join(f'<a href="{_e(finding_path(p))}">{_e(p)}</a>' for p in m.get("caught_by") or []) or ("no probe for these features" if m.get("no_probe_for_features") else "")
-        rows.append(f'<tr><td><code>{_e(m["id"])}</code></td><td>{_e(m["split"])}</td><td>{_e(", ".join(m["feature_ids"]))}</td><td>{_e(m["description"] or catalog.get(m["id"], {}).get("description"))}</td><td class="m-{state}">{state}</td><td>{who}</td></tr>')
+        rows.append(f'<tr><td><code>{_e(m["id"])}</code></td><td>{_e(split_label(m["split"]))}</td><td>{_e(", ".join(m["feature_ids"]))}</td><td>{_e(m["description"] or catalog.get(m["id"], {}).get("description"))}</td><td class="m-{state}">{state}</td><td>{who}</td></tr>')
     body += f'<table><tr><th>Gap</th><th>Split</th><th>Features</th><th>What was planted</th><th>Result</th><th>Caught by</th></tr>{"".join(rows)}</table>'
     return _page("Planted gaps", body + f'<p class="src">out/{_e(profile)}/mutation_test.json, mutants/catalog.json</p>')
 
@@ -238,16 +249,23 @@ def render_strategy(ctx: dict) -> str:
     body = "<h1>Probe strategy</h1>"
     if not roster:
         return _page("Strategy", body + _missing("strategy/roster.json"))
-    body += f'<p>Active version: <b>{_e(roster.get("active"))}</b></p>'
+    body += f'<p>Active version: <b>{_e(roster.get("active"))}</b></p><p>{_e(VALIDATION_NOTE)} The column <code>validation_catch</code> is stored as <code>heldout_catch</code>.</p>'
+    notes = roster.get("notes") or []
+    if notes:
+        body += "<ul>" + "".join(f"<li>{_e(note)}</li>" for note in notes) + "</ul>"
     cols = ["version", "parent", "decision", "train_catch", "heldout_catch", "false_flips_max", "invalid_probes", "probes", "generated_features", "ferretdb_run_id", "at", "reason"]
     history = roster.get("history") or []
 
     def cell(h: dict, c: str) -> str:
         # measured: false means these numbers were copied from the reference, not measured for this version.
-        return "not measured" if c in COPIED_MEASURES and h.get("measured", True) is False else _e(h.get(c))
+        if c in COPIED_MEASURES and h.get("measured", True) is False:
+            return "not measured"
+        if c == "reason":  # Reasons recorded before the rename name the stored key; show the reader's name.
+            return _e(str(h.get(c) or "").replace("heldout_catch", "validation_catch").replace("held-out", "validation"))
+        return _e(h.get(c))
 
     rows = "".join("<tr>" + "".join(f"<td>{cell(h, c)}</td>" for c in cols) + "</tr>" for h in history)
-    body += f"<table><tr>{''.join(f'<th>{c}</th>' for c in cols)}</tr>{rows}</table>" if rows else "<p>No strategy changes recorded yet.</p>"
+    body += f"<table><tr>{''.join(f'<th>{COLUMN_LABELS.get(c, c)}</th>' for c in cols)}</tr>{rows}</table>" if rows else "<p>No strategy changes recorded yet.</p>"
     body += "<h2>Changes from parent</h2>"
     for h in history:
         child, parent = versions.get(h.get("version")), versions.get(h.get("parent"))

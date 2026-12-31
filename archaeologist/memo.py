@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 
-from archaeologist import brief
+from archaeologist import brief, mutants
 from archaeologist.config import OUT_DIR
 from archaeologist.features import FEATURES
 from archaeologist.tco import DOCUMENTDB, FERRETDB
@@ -259,6 +259,7 @@ def _sealed_claim(sealed_on: str, provenance: dict | None) -> str:
 
 def _verification_section(
     runs: dict, heldout: dict | None, mutation: dict | None, mutation_is_stale: bool = False, provenance: dict | None = None,
+    strategy_notes: list[str] | None = None,
 ) -> list[str]:
     lines = ["", "## How we checked the checks", ""]
     unseen = runs["replay"]["reads"].get("unseen_only")
@@ -279,15 +280,18 @@ def _verification_section(
     lines += [
         f"Planted-gap test ({origin}): {summary['planted']} known incompatibilities were injected in front of MongoDB, one at a time. "
         f"The probes caught {summary['caught']} of {summary['planted']} in every one of {mutation['repeats']} repeat(s) "
-        f"(train {summary['train']['caught']}/{summary['train']['planted']}, held-out {summary['heldout']['caught']}/{summary['heldout']['planted']}). "
-        f"With no gap injected, at most {summary['false_flips_max']} probe(s) flipped per repeat.",
+        f"(train {summary['train']['caught']}/{summary['train']['planted']}, validation {summary['heldout']['caught']}/{summary['heldout']['planted']}). "
+        f"With no gap injected, at most {summary['false_flips_max']} probe(s) flipped per repeat. "
+        "The validation mutants never entered a model prompt, but their catch count chose the probe strategy version, so it is not a blind test.",
         "",
         "| Planted gap | Split | Caught | Caught by |",
         "|---|---|---|---|",
     ]
     for mutant in mutation["mutants"]:
         verdict = "flaky" if mutant["flaky"] else ("yes" if mutant["caught"] else "no")
-        lines.append(f"| {mutant['id']} | {mutant['split']} | {verdict} | {', '.join(mutant['caught_by']) or 'none'} |")
+        lines.append(f"| {mutant['id']} | {mutants.split_label(mutant['split'])} | {verdict} | {', '.join(mutant['caught_by']) or 'none'} |")
+    if strategy_notes:
+        lines += [""] + [f"- {note}" for note in strategy_notes]
     return lines
 
 
@@ -543,6 +547,7 @@ def write(
     heldout: dict | None = None,
     mutation_is_stale: bool = False,
     provenance: dict | None = None,
+    strategy_notes: list[str] | None = None,
 ) -> str:
     app = APP_NAME.get(profile, profile)
     ferretdb, documentdb = tco["targets"][FERRETDB], tco["targets"][DOCUMENTDB]
@@ -595,7 +600,7 @@ def write(
     lines += _cutover_section(cutover, drill)
     lines += _questions_section(questions, cutover)
     lines += _scoreboard_section(scoreboard)
-    lines += _verification_section(runs, heldout, mutation, mutation_is_stale, provenance)
+    lines += _verification_section(runs, heldout, mutation, mutation_is_stale, provenance, strategy_notes)
     if upgrade:
         lines += ["", "## Upgrade check", "", upgrade["summary"], ""] + upgrade.get("table", [])
 

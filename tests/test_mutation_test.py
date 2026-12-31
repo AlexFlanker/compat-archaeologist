@@ -80,7 +80,7 @@ def test_unknown_mutation_id_is_rejected_before_running():
         mutation_test.run("shoplog", [], repeats=1, mutation_ids=["abort_commits", "nope"])
 
 
-def test_memo_section_states_heldout_numbers_and_mutants():
+def test_memo_section_states_validation_numbers_and_mutants():
     from archaeologist import memo
 
     runs = {"replay": {"reads": {"unseen_only": {"shapes": 3, "replayed": 40, "equal": 38, "different": 2, "errors": 0}}}}
@@ -92,7 +92,12 @@ def test_memo_section_states_heldout_numbers_and_mutants():
     assert "sealed on 2026-11-09: the model saw the code; it never saw how these operations ran in production." in text
     assert "before the model wrote anything" not in text
     assert "40 recorded operations across 3 shapes: 38 equal, 2 different, 0 errors" in text
-    assert "| m1 | train | yes | p |" in text and "| m2 | heldout | no | none |" in text
+    assert "| m1 | train | yes | p |" in text and "| m2 | validation | no | none |" in text
+    # The four stored as "heldout" chose the strategy version, so the memo calls them a validation set, never blind.
+    assert "(train 1/1, validation 0/1)" in text and "held-out 0/1" not in text
+    assert "chose the probe strategy version, so it is not a blind test" in text
+    noted = "\n".join(memo._verification_section(runs, None, doc, strategy_notes=["Order of events: X."]))
+    assert "- Order of events: X." in noted
 
 
 def test_memo_makes_no_unseen_claim_when_probes_predate_the_seal_unchecked():

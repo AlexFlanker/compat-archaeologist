@@ -346,3 +346,22 @@ def test_load_context_computes_probe_provenance(tmp_path, monkeypatch):
         '[{"probe_id": "a", "generated_at": "2026-11-09T09:00:00+00:00", "prompt_guarded": true}, {"probe_id": "b"}]'
     )
     assert build.load_context("p")["provenance"] == {"total": 2, "post_seal": 1, "checked_pre_seal": 0, "unchecked": 1}
+
+
+def test_planted_and_strategy_pages_call_the_four_a_validation_set():
+    ctx = _hostile_ctx()
+    ctx["mutation"]["mutants"].append({"id": "v", "split": "heldout", "feature_ids": ["F1"], "description": "d", "caught": True, "flaky": False, "caught_by": []})
+    ctx["roster"] = {"active": "v005", "notes": ["Order of events: first run missed one."], "history": [
+        {"version": "v005", "parent": "v000", "decision": "adopted", "train_catch": 6, "heldout_catch": 4, "reason": "heldout_catch 3 -> 4", "measured": True},
+        {"version": "v004", "parent": "v000", "decision": "rolled_back", "train_catch": 6, "heldout_catch": 3, "reason": "no held-out or train gain", "measured": True},
+    ]}
+    planted = pages.render_planted(ctx)
+    assert "<td>validation</td>" in planted and ">heldout<" not in planted
+    assert "not a blind test" in planted and "Order of events: first run missed one." in planted
+    strategy_page = pages.render_strategy(ctx)
+    assert "<th>validation_catch</th>" in strategy_page and "<th>heldout_catch</th>" not in strategy_page
+    assert "validation_catch 3 -&gt; 4" in strategy_page and "no validation or train gain" in strategy_page
+    assert "held-out" not in strategy_page and "Order of events" in strategy_page
+    overview = pages.render_overview(ctx)
+    assert "validation 0/0 (chose the strategy, so not blind)" in overview and "held-out 0/0" not in overview
+

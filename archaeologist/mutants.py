@@ -15,12 +15,20 @@ from pymongo.errors import OperationFailure
 from archaeologist.config import ROOT
 
 CATALOG_PATH = ROOT / "mutants" / "catalog.json"
+# How a split is shown to readers. The four mutants stored as "heldout" never enter a prompt, but their catch count
+# chooses between strategy versions (improve.decide), so they are a validation set, not a blind test. The stored
+# value stays "heldout" so earlier results and the roster still read.
+SPLIT_LABELS = {"train": "train", "heldout": "validation"}
 WRITE_COMMANDS = {"insert", "update", "delete", "findAndModify"}
 TEXT_SCORE = {"$meta": "textScore"}
 
 
 def load_catalog() -> list[dict]:
     return json.loads(CATALOG_PATH.read_text())
+
+
+def split_label(split: str) -> str:
+    return SPLIT_LABELS.get(split, split)
 
 
 # ---- request mutations (each edits a private copy in place) ----

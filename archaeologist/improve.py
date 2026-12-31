@@ -1,7 +1,8 @@
 """One round of the self-improving probe writer: edit the instructions, test them on planted gaps, keep or discard.
 
-Muse sees only the train mutants that escaped. The adoption decision uses held-out mutants it never saw,
-and is made by `decide` in code, not by the model. Every evaluation lands in strategy/roster.json.
+Muse sees only the train mutants that escaped. The four validation mutants (stored with split "heldout") never
+enter a prompt, but the adoption decision compares their catch count, so they choose the version and are not a
+blind test. The decision is made by `decide` in code, not by the model. Every evaluation lands in strategy/roster.json.
 """
 
 from __future__ import annotations
@@ -45,18 +46,19 @@ CONTENT_KEYS = ("system_prompt_additions", "per_feature_hints", "probe_count_ove
 
 
 def decide(candidate: dict, active: dict) -> tuple[str, str]:
-    """Pure adoption rule. Both arguments carry heldout_catch, train_catch, false_flips_max, invalid_probes."""
+    """Pure adoption rule. Both arguments carry heldout_catch (the validation mutants caught), train_catch,
+    false_flips_max and invalid_probes. The key keeps its stored name; reasons say "validation"."""
     if candidate["false_flips_max"] > active["false_flips_max"]:
         return "rolled_back", f"false_flips_max rose {active['false_flips_max']} -> {candidate['false_flips_max']}"
     if candidate["invalid_probes"] > active["invalid_probes"] + 1:
         return "rolled_back", f"invalid_probes {active['invalid_probes']} -> {candidate['invalid_probes']} exceeds +1"
     if candidate["heldout_catch"] > active["heldout_catch"]:
-        return "adopted", f"heldout_catch {active['heldout_catch']} -> {candidate['heldout_catch']}"
+        return "adopted", f"validation_catch {active['heldout_catch']} -> {candidate['heldout_catch']}"
     if candidate["heldout_catch"] == active["heldout_catch"] and candidate["train_catch"] > active["train_catch"]:
-        return "adopted", f"train_catch {active['train_catch']} -> {candidate['train_catch']} at equal heldout_catch"
+        return "adopted", f"train_catch {active['train_catch']} -> {candidate['train_catch']} at equal validation_catch"
     if candidate["heldout_catch"] < active["heldout_catch"]:
-        return "rolled_back", f"heldout_catch {active['heldout_catch']} -> {candidate['heldout_catch']}"
-    return "rolled_back", "no held-out or train gain"
+        return "rolled_back", f"validation_catch {active['heldout_catch']} -> {candidate['heldout_catch']}"
+    return "rolled_back", "no validation or train gain"
 
 
 def _now() -> str:

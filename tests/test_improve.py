@@ -33,11 +33,11 @@ def test_decide_allows_one_more_invalid_probe():
 
 def test_decide_rejects_no_gain():
     decision, reason = improve.decide(c(2, 4, 0, 0), c(2, 4, 0, 0))
-    assert decision == "rolled_back" and reason == "no held-out or train gain"
+    assert decision == "rolled_back" and reason == "no validation or train gain"
 
 
-def test_decide_names_heldout_regression():
-    assert improve.decide(c(1, 6, 0, 0), c(2, 4, 0, 0))[1] == "heldout_catch 2 -> 1"
+def test_decide_names_validation_regression():
+    assert improve.decide(c(1, 6, 0, 0), c(2, 4, 0, 0))[1] == "validation_catch 2 -> 1"
 
 
 # ---------- loop with fakes at the Muse / engine boundary ----------

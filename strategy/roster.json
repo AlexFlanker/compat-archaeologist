@@ -1,5 +1,9 @@
 {
   "active": "v005",
+  "notes": [
+    "Validation set, not a blind test: the four mutants stored with split \"heldout\" (change_streams_unsupported, lookup_drops_unmatched, facet_single_bucket, textscore_sort_dropped) never entered a model prompt, but their catch count (stored as heldout_catch) chose between strategy versions.",
+    "Order of events: the first measurement of v000 (out/shoplog/mutation_test.json at commit c7738d9, run 2026-11-09 07:26 UTC, one repeat) caught 3 of these 4 and missed lookup_drops_unmatched. Commit 01f9c64 (08:33 UTC) then added wording to the strategy-editing prompt asking for \"empty or unmatched cases\", which covers that miss; the person who added it had seen the miss. v005, whose F1 hint asks for a $lookup that matches nothing, was then adopted on the same four mutants (3 to 4)."
+  ],
   "history": [
     {
       "version": "v000",

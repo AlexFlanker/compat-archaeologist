@@ -10,7 +10,7 @@ from datetime import datetime, timezone
 from rich.console import Console
 from rich.table import Table
 
-from archaeologist import brief, business_questions, cutover, edge_cases, docdb_inferred, explain_compare, extract_data, extract_querylog, heldout, ledger as ledger_module, memo, mutation_test, meta_client, probes, scoreboard, store, subq_client, tco, upgrade
+from archaeologist import brief, business_questions, cutover, edge_cases, docdb_inferred, explain_compare, extract_data, extract_querylog, heldout, ledger as ledger_module, memo, mutation_test, meta_client, probes, scoreboard, store, strategy, subq_client, tco, upgrade
 from archaeologist.config import OUT_DIR, ROOT, source_client, target_client
 from archaeologist.diff import run as run_diff
 from scripts.seed import PROFILES, database_names, seed_database
@@ -294,6 +294,7 @@ def _run(arguments: argparse.Namespace, started: float) -> int:
         cutover=cutover_clean, drill=cutover_drill, measured_bytes=measured_bytes, upgrade=upgrade_summary,
         questions=questions, scoreboard=rules, edge=edge,
         mutation=mutation, heldout=held_out, mutation_is_stale=mutation_is_stale, provenance=provenance,
+        strategy_notes=strategy.roster().get("notes") if mutation else None,
     )
     console.print(f"  wrote out/{profile}/memo.md")
     saved = store.save(profile, runs["run_id"], ledger, runs, result, text)
