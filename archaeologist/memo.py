@@ -121,7 +121,8 @@ def _engine_only_lines(engine_only: dict, app: str) -> list[str]:
     lines = []
     for feature, gap in engine_only.items():
         probes = gap["app_exposure"]["probes"]
-        forms = sorted({token for entry in probes.values() for token in entry.get("missing", [])})
+        missing = [set(entry.get("missing", [])) for entry in probes.values()]
+        forms = sorted(set.intersection(*missing) or set.union(*missing))  # what every failing probe shares, if anything
         replay = gap["replay"]
         lines.append(
             f"- **{feature} ({gap['name']}) is an engine-level finding {app} does not trigger.** All {len(probes)} failing probe(s) diverged on a command "

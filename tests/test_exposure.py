@@ -175,6 +175,10 @@ def test_memo_presents_an_engine_only_finding_as_not_blocking():
     (line,) = memo._engine_only_lines(engine_only, "ShopLog")
     assert line.startswith("- **F3 (feature F3) is an engine-level finding ShopLog does not trigger.**")
     assert "`$[<identifier>] x2 in one update`" in line and "56 recorded F3 operations replayed equal" in line
+    two_probes = {"F3": {**engine_only["F3"], "app_exposure": {"probes": {
+        "a": {"missing": ["$[<identifier>] x2 in one update", "$lt"]}, "b": {"missing": ["$[<identifier>] x2 in one update"]}}}}}
+    (shared,) = memo._engine_only_lines(two_probes, "ShopLog")
+    assert "(it uses `$[<identifier>] x2 in one update`)" in shared  # only what every failing probe has in common
     assert "not counted as a blocking gap, and no rewrite is charged" in line
     runs = _runs()
     runs["features"]["F3"]["probes"] = [{"verdict": "result_diff"}]
