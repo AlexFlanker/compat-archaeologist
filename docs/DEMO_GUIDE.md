@@ -10,7 +10,7 @@ A TB-scale app moved from MongoDB Atlas to a "MongoDB-compatible" service to cut
 
 The CTO never had three things: a 12-month TCO, performance evidence from the real workload, or a risk and reversibility assessment. Our agent produces all three. The story is a generic composite.
 
-Two apps were built today for the demo:
+Two apps were built at the hackathon on 2026-11-07 for the demo:
 
 - **ShopLog**: a fictional 10-year-old shop, with 50,000 synthetic orders and 10 hidden rules.
 - **ShopLog Lite**: a control app that only does plain CRUD.
@@ -92,7 +92,7 @@ Open the evidence site first. The full ShopLog run with self-check and the mutat
 
 | Time | Say | Show | Callback |
 |---|---|---|---|
-| 0:00 | "Everything here was built today after 10:45." Then the story in one breath. Start the evidence site (`python -m archaeologist.evidence_site.serve --profile shoplog --port 8791`). For the first 15 seconds, stay on the query log page: "This is how the app really ran. A slice of it was sealed: the model saw the code; it never saw how these operations ran in production." Then one Challenge on an F4 finding: the probe re-runs on both engines live. | Evidence site: query log, then an F4 finding page and its Challenge button | Hard rule: built today · Impact |
+| 0:00 | "The pipeline, ShopLog and the memo were built at the hackathon on 2026-11-07; the evidence site, the planted-gap test and the strategy roster came after." Then the story in one breath. Start the evidence site (`python -m archaeologist.evidence_site.serve --profile shoplog --port 8791`). For the first 15 seconds, stay on the query log page: "This is how the app really ran. A slice of it was sealed: the model saw the code; it never saw how these operations ran in production." Then one Challenge on an F4 finding: the probe re-runs on both engines live. | Evidence site: query log, then an F4 finding page and its Challenge button | Hard rule: built at the hackathon (later work labeled) · Impact |
 | 0:20 | "The agent writes the spec nobody wrote: 11 features, each observed or inferred, with a confidence. It even finds dead code." | Ledger table, then "hidden rules recovered blind: 10/10" | Software Archaeology · Meta |
 | 0:45 | (Results table and roster in the README: 10 of 10 planted gaps caught, one strategy adopted, six rolled back, and why.) "Muse writes 30 tests. MongoDB is the referee and overruled Muse's first try on 11 probes. Then both engines run them." | Memo: Top risks | Behavioral equivalence · Trust but verify · Meta |
 | 1:20 | "The revenue report goes from 7 ms to 4 s. The MCP explain plan shows a sequential scan inside a nested loop. Projected, it hits a 30 s timeout near 100 MB, versus near 164 GB on MongoDB. That projection is inferred." | Memo: latency, "At production size" | Technical demo · MongoDB MCP |
@@ -102,7 +102,7 @@ Open the evidence site first. The full ShopLog run with self-check and the mutat
 
 **1-minute video:**
 
-1. 0:00 Built today, plus the story.
+1. 0:00 Built at the hackathon on 2026-11-07 (later additions labeled), plus the story.
 2. 0:10 Ledger and the 10/10 scoreboard.
 3. 0:25 Transactions that don't roll back; 5 of 8 business numbers changed.
 4. 0:40 Stay versus the control app.
@@ -128,7 +128,7 @@ Open the evidence site first. The full ShopLog run with self-check and the mutat
 | Best Use of Meta Model API | Done | muse-spark-1.3 for code evidence, reconciliation, 30 probes with repair, rewrite estimates; 141 calls in `logs/meta_calls.jsonl` |
 | Fetch.ai: Agentverse registration | Done | Active · ASI Available · Mailbox |
 | Fetch.ai: Chat Protocol | Done | Manifest published |
-| Fetch.ai: discoverable, workflow inside ASI:One, tool execution | Done | Tested today: message received, pipeline ran, card rendered |
+| Fetch.ai: discoverable, workflow inside ASI:One, tool execution | Done | Tested on 2026-11-07: message received, pipeline ran, card rendered |
 | Fetch.ai: Interactive Cards (recommended) | Partly | Decision card verified; the other cards pass format tests but haven't been seen in ASI:One |
 | Fetch.ai judging: payment protocol | **Not built** | Don't claim it |
 | Fetch.ai: README name, address, badges | Done | README |

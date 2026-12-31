@@ -20,7 +20,7 @@ The output is a Markdown memo ([ShopLog](out/shoplog/memo.md), [control app](out
 
 ## What it found
 
-The demo app, ShopLog, is a fictional 10-year-old e-commerce system built today. It deliberately depends on MongoDB-specific features, as real apps do. FerretDB 2.7 ran locally in Docker; AWS DocumentDB was compared against its documentation only.
+The demo app, ShopLog, is a fictional 10-year-old e-commerce system built at the hackathon on 2026-11-07. It deliberately depends on MongoDB-specific features, as real apps do. FerretDB 2.7 ran locally in Docker; AWS DocumentDB was compared against its documentation only.
 
 Headline results, each with the committed file it comes from:
 
@@ -158,9 +158,9 @@ Tests: `.venv/bin/python -m pytest tests`.
 - Implements the Agent Chat Protocol and runs over an Agentverse mailbox. Asking it to assess a migration runs the real pipeline and answers with ASI:One Interactive Cards: the decision, what breaks, the ledger, and latency with query plans.
 - Run: `.venv/bin/python -m fetch_agent.setup_seed` once, then `.venv/bin/python -m fetch_agent.agent`. Open the Inspector link it prints and connect a mailbox.
 
-## Built today (2026-11-07)
+## Built at the hackathon (2026-11-07)
 
-Everything in this repository was written today, after 10:45 AM PT, during the AIE Code Summit hackathon:
+Everything in this list was first written on 2026-11-07, after 10:45 AM PT, during the AIE Code Summit hackathon. The last two commits that day (17:08 and 17:29 PT: the ASI:One "run the control app" command and the step-by-step reversal card) came after the 4:45 PM submission. Several of these files changed later; that work is in the next section.
 
 - ShopLog, the fictional legacy app, with its synthetic data generator, workload and business rules (`shoplog/`, `scripts/`, `docs/RULES.md`)
 - Evidence extractors: invariant mining over data, profiler log normalization, code analysis with citation checks, Atlas evidence via MCP (`archaeologist/extract_*.py`)
@@ -175,6 +175,14 @@ Everything in this repository was written today, after 10:45 AM PT, during the A
 - A second fictional legacy app, **International Racking**, built by teammate Lev0gan: a deterministic data generator, an evidence pack, a checker and an answer key (`datasets/international_racking/`, `tools/international_racking/`, `docs/GROUND_TRUTH_INTERNATIONAL_RACKING.md`). It's optional and not yet wired into the pipeline. The generator was first written with Meta Muse (muse-wonder-1.0).
 - The DocumentDB documentation mapping, the cost model, the memo writer, Atlas storage and the pipeline (`archaeologist/`)
 - The ASI:One agent and its cards (`fetch_agent/`), plus tests (`tests/`)
+
+## Added after the hackathon
+
+Dates are commit dates, Pacific time; `git log` has each change.
+
+- **2026-11-08:** ASI:One free questions answered from cited evidence, and a detail card per gap (`archaeologist/evidence_pack.py`, `fetch_agent/`, commit 6b69027). The gap analysis against the winners, the design spec and the plan (`docs/HACKATHON_WINNERS_GAP_ANALYSIS.md`, `docs/superpowers/`). The sealed workload slice and the prompt guard (`archaeologist/heldout.py`), the mutation proxy and the planted-gap test (`archaeologist/mutants.py`, `archaeologist/mutation_test.py`, `mutants/catalog.json`), the versioned probe strategy, its adoption rule and roster (`archaeologist/strategy.py`, `archaeologist/improve.py`, `strategy/`), and the evidence site (`archaeologist/evidence_site/`).
+- **2026-11-09:** the strategy-editing prompt change (01f9c64), failure recording in `improve.iterate`, the baseline and improvement rounds v000 to v007, the F3 arrayFilters finding, probe provenance stamps and the post-seal regeneration of the F10 and Lite probes (`scripts/provenance/`), and the pipeline re-runs whose outputs are committed under `out/`.
+- **2026-12-31 (review fixes):** the four "held-out" mutants are called a validation set, with the real order of events; a difference blocks only when the app sends the command a probe diverged on (`archaeologist/exposure.py`), with the ShopLog cost model and memo re-rendered offline (`scripts/rerender_offline.py`); Host and header checks on the evidence site's Challenge endpoint; a local path removed from the gap analysis; this section.
 
 ## Used, not built
 
